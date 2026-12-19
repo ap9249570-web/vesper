@@ -1,0 +1,64 @@
+import { randomUUID } from 'node:crypto'
+import type { WebContents } from 'electron'
+import type { AgentEvent, PermissionDecision, StartSessionRequest } from '@shared/agent'
+import { IPC } from '@shared/ipc'
+import type { AgentProvider, AgentSession } from '../providers/types'
+
+interface LiveSession {
+  session: AgentSession
+  owner: WebContents
+}
+
+/** Owns running agent sessions and routes their events to the window that started them. */
+export class AgentRuntime {
+  private readonly sessions = new Map<string, LiveSession>()
+
+  constructor(
+    private readonly provider: AgentProvider,
+    private readonly env: () => Record<string, string | undefined>
+  ) {}
+
+  async start(owner: WebContents, req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> {
+    const history = req.resumeId ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
+    const sessionKey = randomUUID()
+    const session = this.provider.start({
+      cwd: req.cwd,
+      resumeId: req.resumeId,
+      env: this.env(),
+      emit: (event) => {
+        if (!owner.isDestroyed()) owner.send(IPC.agentEvent, { sessionKey, event })
+        if (event.type === 'status' && event.state === 'closed') this.sessions.delete(sessionKey)
+      }
+    })
+    this.sessions.set(sessionKey, { session, owner })
+    owner.once('destroyed', () => this.close(sessionKey))
+    return { sessionKey, history }
+  }
+
+  private get(sessionKey: string): AgentSession {
+    const live = this.sessions.get(sessionKey)
+    if (!live) throw new Error('Сессия не найдена или уже закрыта')
+    return live.session
+  }
+
+  send(sessionKey: string, text: string): void {
+    this.get(sessionKey).send(text)
+  }
+
+  interrupt(sessionKey: string): Promise<void> {
+    return this.get(sessionKey).interrupt()
+  }
+
+  respondPermission(sessionKey: string, requestId: string, decision: PermissionDecision): boolean {
+    return this.get(sessionKey).respondPermission(requestId, decision)
+  }
+
+  close(sessionKey: string): void {
+    this.sessions.get(sessionKey)?.session.close()
+    this.sessions.delete(sessionKey)
+  }
+
+  closeAll(): void {
+    for (const key of [...this.sessions.keys()]) this.close(key)
+  }
+}

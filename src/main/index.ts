@@ -1,7 +1,16 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
-import { IPC } from '@shared/ipc'
-import { runDiagnostics } from './diagnostics'
+import { app, BrowserWindow, shell } from 'electron'
+import { AgentRuntime } from './agent-runtime/runtime'
+import { registerIpc } from './ipc/register'
+import { ClaudeCodeProvider } from './providers/claude-code/adapter'
+import { Secrets } from './security/secrets'
+import { StateStore } from './storage/state'
+import { Projects } from './workspace/projects'
+
+let runtime: AgentRuntime | null = null
+
+// Lets E2E tests run against a throwaway profile instead of the user's real one.
+if (process.env.VESPER_USER_DATA) app.setPath('userData', process.env.VESPER_USER_DATA)
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -42,12 +51,25 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle(IPC.diagnosticsRun, () => runDiagnostics())
+  const store = new StateStore()
+  const secrets = new Secrets(store)
+  const projects = new Projects(store)
+  const provider = new ClaudeCodeProvider()
+  runtime = new AgentRuntime(provider, () => {
+    // A saved API key wins over the Claude Code login; without one the SDK uses the user's own /login.
+    const apiKey = secrets.getApiKey()
+    return apiKey ? { ...process.env, ANTHROPIC_API_KEY: apiKey } : { ...process.env }
+  })
+  // E2E tests open a fixture folder without the native dialog.
+  if (process.env.VESPER_E2E_PROJECT) projects.touch(process.env.VESPER_E2E_PROJECT)
+  registerIpc({ runtime, provider, projects, secrets })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+app.on('before-quit', () => runtime?.closeAll())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

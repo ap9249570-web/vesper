@@ -1,0 +1,63 @@
+/**
+ * Provider-neutral agent events. Every adapter maps its own protocol to these,
+ * and the renderer draws only these. Nothing here is synthesized by the UI.
+ */
+export type PermissionModeId = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions' | 'dontAsk' | 'auto'
+
+export type AgentEvent =
+  | {
+      type: 'session'
+      sessionId: string
+      model: string
+      permissionMode: string
+      cwd: string
+      agentVersion: string
+    }
+  | { type: 'account'; label: string }
+  | { type: 'user'; id: string; text: string }
+  | { type: 'text_delta'; messageId: string; index: number; text: string }
+  | { type: 'text'; messageId: string; index: number; text: string }
+  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown>; parentId: string | null }
+  | { type: 'tool_result'; toolUseId: string; content: string; isError: boolean }
+  | {
+      type: 'permission_request'
+      requestId: string
+      toolName: string
+      input: Record<string, unknown>
+      title: string | null
+      description: string | null
+      reason: string | null
+      canAlwaysAllow: boolean
+    }
+  | { type: 'permission_resolved'; requestId: string; decision: PermissionDecision }
+  | {
+      type: 'result'
+      ok: boolean
+      subtype: string
+      durationMs: number
+      costUsd: number | null
+      turns: number
+      errors: string[]
+    }
+  | { type: 'error'; message: string }
+  | { type: 'status'; state: 'running' | 'idle' | 'stopped' | 'closed' }
+
+export type PermissionDecision = 'allow' | 'allow_always' | 'deny'
+
+export interface AgentEventEnvelope {
+  sessionKey: string
+  event: AgentEvent
+}
+
+export interface StartSessionRequest {
+  cwd: string
+  /** Resume an existing transcript by its id. */
+  resumeId?: string
+}
+
+export interface SessionSummary {
+  id: string
+  title: string
+  lastModified: number
+  gitBranch: string | null
+}

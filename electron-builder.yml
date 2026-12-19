@@ -14,3 +14,5 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+asarUnpack:
+  - node_modules/@anthropic-ai/claude-agent-sdk-*/**

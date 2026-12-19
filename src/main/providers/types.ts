@@ -1,0 +1,25 @@
+import type { AgentEvent, PermissionDecision, SessionSummary } from '@shared/agent'
+
+export interface ProviderSessionOptions {
+  cwd: string
+  resumeId?: string
+  env: Record<string, string | undefined>
+  emit: (event: AgentEvent) => void
+}
+
+/** One running conversation with an agent. Optional methods exist only when the provider supports them. */
+export interface AgentSession {
+  send(text: string): void
+  interrupt(): Promise<void>
+  respondPermission(requestId: string, decision: PermissionDecision): boolean
+  close(): void
+}
+
+export interface AgentProvider {
+  readonly id: string
+  readonly displayName: string
+  start(options: ProviderSessionOptions): AgentSession
+  listSessions(cwd: string): Promise<SessionSummary[]>
+  /** Replays a stored transcript as the same events a live session emits. */
+  loadHistory(cwd: string, sessionId: string): Promise<AgentEvent[]>
+}
