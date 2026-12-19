@@ -103,7 +103,7 @@ test('model picker lists Claude and Codex models from the agents themselves', as
   await page.getByTestId('provider-tab-codex').click()
   await expect(page.getByTestId('model-item').filter({ hasText: 'GPT' }).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('codex-login')).toBeVisible()
-  await expect(page.getByTestId('effort-slider')).toBeVisible()
+  await expect(page.getByTestId('effort-chip')).toBeVisible()
   await app.close()
 })
 
@@ -135,8 +135,9 @@ test('effort slider heats up with each level and emits particles', async () => {
   const page = await app.firstWindow()
   await page.getByTestId('project-switcher').click()
   await page.getByTestId('project-item').first().click()
+  await page.getByTestId('effort-chip').click({ timeout: 60_000 })
   const slider = page.getByTestId('effort-slider')
-  await expect(slider).toBeVisible({ timeout: 60_000 })
+  await expect(slider).toBeVisible()
   await slider.focus()
   await page.keyboard.press('Home')
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowLeft')
@@ -144,6 +145,10 @@ test('effort slider heats up with each level and emits particles', async () => {
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight')
   await expect(slider).toHaveAttribute('data-heat', '4')
   await expect(page.locator('.effort-fx .fx').first()).toBeAttached({ timeout: 5_000 })
+  await expect(page.locator('.effort-ultra')).toBeVisible()
+  // Esc closes the big panel; the chip keeps the chosen level.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('effort-pop')).toBeHidden()
   await app.close()
 })
 

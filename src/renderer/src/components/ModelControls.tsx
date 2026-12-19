@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Cpu, Gem, HardDrive, LogIn, RefreshCw, Sparkle } from 'lucide-react'
+import { Check, ChevronDown, Cpu, Gem, HardDrive, LogIn, RefreshCw, RotateCcw, Sparkle, Zap } from 'lucide-react'
 import type { EffortLevel, ModelOption, ProviderId } from '@shared/agent'
 import { useVesper } from '../state/store'
 import { OllamaPane } from './OllamaPane'
@@ -208,7 +208,7 @@ function heatOf(index: number, last: number): number {
 function spawn(layer: HTMLElement, heat: number, fillPct: number, burst = false): void {
   const h = HEAT[heat] ?? HEAT[0]!
   const n = burst ? 10 + heat * 4 : h.count
-  for (let i = 0; i < n && layer.childElementCount < 90; i++) {
+  for (let i = 0; i < n && layer.childElementCount < 160; i++) {
     const p = document.createElement('span')
     const spark = Math.random() < (burst ? Math.max(0.3, h.sparks) : h.sparks)
     p.className = spark ? 'fx spark' : 'fx bubble-amb'
@@ -233,34 +233,55 @@ export function EffortSlider(): React.JSX.Element | null {
   const running = useVesper((s) => s.runState === 'running')
   const trackRef = useRef<HTMLDivElement>(null)
   const fxRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
   const [pressed, setPressed] = useState(false)
 
   const stops: (EffortLevel | null)[] = info ? [null, ...(info.efforts as EffortLevel[])] : [null]
   const last = stops.length - 1
   const index = Math.max(0, stops.indexOf(effort))
   const pct = last > 0 ? (index / last) * 100 : 0
+  const base = heatOf(index, last)
   // A running turn adds one step of heat, so the slider "works" while the model thinks.
-  const heat = Math.min(HEAT.length - 1, heatOf(index, last) + (running ? 1 : 0))
+  const heat = Math.min(HEAT.length - 1, base + (running ? 1 : 0))
   const visible = !!info && info.efforts.length > 0
 
-  // Constant ambient emitter; its rate and look follow the current heat.
+  // Constant ambient emitter while the big panel is open; its rate and look follow the heat.
   useEffect(() => {
     const layer = fxRef.current
-    if (!visible || !layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!open || !visible || !layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = window.setInterval(() => {
       if (!document.hidden) spawn(layer, heat, pct)
     }, (HEAT[heat] ?? HEAT[0]!).every)
     return () => window.clearInterval(id)
-  }, [visible, heat, pct])
+  }, [open, visible, heat, pct])
+
+  // Click outside or Esc closes the panel.
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent): void => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('mousedown', away)
+    window.addEventListener('keydown', esc)
+    trackRef.current?.focus()
+    return () => {
+      window.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [open])
 
   if (!visible) return null
 
   const pick = (i: number): void => {
-    const next = stops[Math.min(Math.max(i, 0), last)] ?? null
+    const ni = Math.min(Math.max(i, 0), last)
+    const next = stops[ni] ?? null
     if (next === effort) return
     setEffort(next)
     const layer = fxRef.current
-    const ni = Math.min(Math.max(i, 0), last)
     if (layer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       spawn(layer, heatOf(ni, last), (ni / last) * 100, true)
     }
@@ -273,53 +294,86 @@ export function EffortSlider(): React.JSX.Element | null {
   }
 
   return (
-    <div
-      className={`effort heat-${heat} ${pressed ? 'pressed' : ''}`}
-      title="Сила мышления: чем выше, тем дольше и глубже думает модель"
-    >
-      <span className="effort-label" key={String(effort)}>
-        {effortLabel(effort)}
-      </span>
-      <div
-        ref={trackRef}
-        className={`effort-track lvl-${index} ${running ? 'live' : ''}`}
-        role="slider"
-        tabIndex={0}
-        aria-valuemin={0}
-        aria-valuemax={last}
-        aria-valuenow={index}
-        aria-valuetext={effortLabel(effort)}
-        data-testid="effort-slider"
-        data-heat={heat}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          setPressed(true)
-          fromPointer(e.clientX)
-        }}
-        onPointerMove={(e) => {
-          if (e.buttons === 1) fromPointer(e.clientX)
-        }}
-        onPointerUp={() => setPressed(false)}
-        onPointerCancel={() => setPressed(false)}
-        onLostPointerCapture={() => setPressed(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') pick(index + 1)
-          else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') pick(index - 1)
-          else return
-          e.preventDefault()
-        }}
+    <div className={`effort-wrap heat-${heat}`} ref={boxRef}>
+      <button
+        className={`chip effort-chip ${open ? 'on' : ''}`}
+        onClick={() => setOpen((o) => !o)}
+        title="Сила мышления: чем выше, тем дольше и глубже думает модель"
+        data-testid="effort-chip"
       >
-        <div className="effort-rail">
-          <div className="effort-fill" style={{ width: `${pct}%` }} />
+        <span className="effort-mini">
+          <span style={{ width: `${Math.max(pct, 8)}%` }} />
+        </span>
+        <span className="effort-chip-label" key={String(effort)}>
+          {effortLabel(effort)}
+        </span>
+      </button>
+      {open && (
+        <div className={`effort-pop heat-${heat} ${pressed ? 'pressed' : ''}`} data-testid="effort-pop">
+          <div className="effort-flash" aria-hidden />
+          <div className="effort-head">
+            <Zap size={15} className="effort-zap" />
+            <div className="effort-title">
+              <b key={String(effort)}>{effortLabel(effort)}</b>
+              <span>{info.displayName}</span>
+            </div>
+            <button className="icon-btn" title="Вернуть «Авто»" onClick={() => pick(0)} disabled={index === 0}>
+              <RotateCcw size={14} />
+            </button>
+          </div>
+          {base === HEAT.length - 1 && <div className="effort-ultra">ультра-режим</div>}
+          <div
+            ref={trackRef}
+            className={`effort-track lvl-${index} ${running ? 'live' : ''}`}
+            role="slider"
+            tabIndex={0}
+            aria-valuemin={0}
+            aria-valuemax={last}
+            aria-valuenow={index}
+            aria-valuetext={effortLabel(effort)}
+            data-testid="effort-slider"
+            data-heat={heat}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setPressed(true)
+              fromPointer(e.clientX)
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons === 1) fromPointer(e.clientX)
+            }}
+            onPointerUp={() => setPressed(false)}
+            onPointerCancel={() => setPressed(false)}
+            onLostPointerCapture={() => setPressed(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowUp') pick(index + 1)
+              else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') pick(index - 1)
+              else if (e.key === 'Home') pick(0)
+              else if (e.key === 'End') pick(last)
+              else return
+              e.preventDefault()
+            }}
+          >
+            <div className="effort-rail">
+              <div className="effort-fill" style={{ width: `calc(${pct / 100} * (100% - 32px) + 32px)` }} />
+            </div>
+            {stops.map((s, i) => (
+              <span key={String(s)} className={`effort-stop ${i <= index ? 'on' : ''}`} style={{ left: `calc(${i / last} * (100% - 32px) + 16px)` }} />
+            ))}
+            <div className="effort-fx" ref={fxRef} aria-hidden />
+            <div className="effort-thumb" style={{ left: `calc(${pct / 100} * (100% - 32px) + 16px)` }}>
+              <span className="effort-ring" />
+              <span className="effort-ring r2" />
+            </div>
+          </div>
+          <div className="effort-scale">
+            {stops.map((s, i) => (
+              <button key={String(s)} className={i === index ? 'on' : ''} onClick={() => pick(i)}>
+                {effortLabel(s)}
+              </button>
+            ))}
+          </div>
         </div>
-        {stops.map((s, i) => (
-          <span key={String(s)} className={`effort-stop ${i <= index ? 'on' : ''}`} style={{ left: `${(i / last) * 100}%` }} />
-        ))}
-        <div className="effort-fx" ref={fxRef} aria-hidden />
-        <div className="effort-thumb" style={{ left: `${pct}%` }}>
-          <span className="effort-ring" />
-        </div>
-      </div>
+      )}
     </div>
   )
 }
