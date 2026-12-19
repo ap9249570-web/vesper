@@ -49,7 +49,16 @@ export interface AgentEventEnvelope {
   event: AgentEvent
 }
 
-export interface StartSessionRequest {
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+export const EFFORT_LEVELS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** Model and reasoning effort for a session. Empty means the agent's own default. */
+export interface AgentConfig {
+  model?: string
+  effort?: EffortLevel
+}
+
+export interface StartSessionRequest extends AgentConfig {
   cwd: string
   /** Resume an existing transcript by its id. */
   resumeId?: string
@@ -67,6 +76,6 @@ export interface AgentInspection {
   commands: Array<{ name: string; description: string; argumentHint: string }>
   agents: Array<{ name: string; description: string }>
   plugins: Array<{ id: string; enabled: boolean }>
-  models: Array<{ value: string; displayName: string; description: string }>
+  models: Array<{ value: string; displayName: string; description: string; efforts: EffortLevel[] }>
   account: string | null
 }

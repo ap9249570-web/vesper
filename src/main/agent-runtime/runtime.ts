@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
-import type { AgentEvent, PermissionDecision, StartSessionRequest } from '@shared/agent'
+import type { AgentConfig, AgentEvent, PermissionDecision, StartSessionRequest } from '@shared/agent'
 import { IPC } from '@shared/ipc'
 import type { AgentProvider, AgentSession } from '../providers/types'
 
@@ -24,6 +24,7 @@ export class AgentRuntime {
     const session = this.provider.start({
       cwd: req.cwd,
       resumeId: req.resumeId,
+      config: { model: req.model, effort: req.effort },
       env: this.env(),
       emit: (event) => {
         if (!owner.isDestroyed()) owner.send(IPC.agentEvent, { sessionKey, event })
@@ -47,6 +48,10 @@ export class AgentRuntime {
     const live = this.sessions.get(sessionKey)
     if (!live) throw new Error('Сессия не найдена или уже закрыта')
     return live.session
+  }
+
+  configure(sessionKey: string, config: AgentConfig): Promise<void> {
+    return this.get(sessionKey).configure(config)
   }
 
   send(sessionKey: string, text: string): void {

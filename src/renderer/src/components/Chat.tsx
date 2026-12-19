@@ -4,6 +4,7 @@ import { useVesper } from '../state/store'
 import { summarizeTool, type TimelineItem } from '../state/timeline'
 import { VesperMark } from './VesperMark'
 import { Markdown } from './Markdown'
+import { EffortSlider, ModelPicker } from './ModelControls'
 
 export function Chat(): React.JSX.Element {
   const { project, items, runState, error, sessionKey } = useVesper()
@@ -164,6 +165,12 @@ function Composer(): React.JSX.Element {
   const { send, stop } = useVesper.getState()
   const running = runState === 'running'
   const ref = useRef<HTMLTextAreaElement>(null)
+  const project = useVesper((s) => s.project)
+
+  // The model list comes from the agent's own initialization (no model call).
+  useEffect(() => {
+    if (project) void useVesper.getState().inspect()
+  }, [project])
 
   useEffect(() => {
     ref.current?.focus()
@@ -184,7 +191,7 @@ function Composer(): React.JSX.Element {
 
   return (
     <div className="composer">
-      <div className="composer-box">
+      <div className={`composer-box ${running ? 'running' : ''}`}>
       <textarea
         ref={ref}
         value={text}
@@ -201,6 +208,10 @@ function Composer(): React.JSX.Element {
         rows={1}
         data-testid="composer"
       />
+      <div className="composer-bar">
+        <ModelPicker />
+        <EffortSlider />
+        <span className="composer-spacer" />
       {running ? (
         <button className="send-btn stop" onClick={() => void stop()} data-testid="stop" title="Остановить (Esc)">
           <Square size={14} fill="currentColor" />
@@ -210,6 +221,7 @@ function Composer(): React.JSX.Element {
           <ArrowUp size={18} />
         </button>
       )}
+      </div>
       </div>
       <div className="composer-hint">Enter — отправить · Shift+Enter — новая строка · Esc — остановить</div>
     </div>

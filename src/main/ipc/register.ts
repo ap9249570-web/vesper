@@ -18,7 +18,11 @@ import { MarketplaceNameSchema, MarketplaceSourceSchema, PluginIdSchema } from '
 const Key = z.string().uuid()
 const Text = z.string().min(1).max(200_000)
 const Decision = z.enum(['allow', 'allow_always', 'deny'])
-const StartReq = z.object({ cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
+const Config = z.object({
+  model: z.string().max(200).regex(/^[\w.\-[\]]*$/).optional(),
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional()
+})
+const StartReq = Config.extend({ cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
 
 interface Deps {
   runtime: AgentRuntime
@@ -58,8 +62,9 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
     const parsed = StartReq.parse(req)
     const cwd = assertKnownProject(parsed.cwd)
     projects.touch(cwd)
-    return runtime.start(e.sender, { cwd, resumeId: parsed.resumeId })
+    return runtime.start(e.sender, { cwd, resumeId: parsed.resumeId, model: parsed.model, effort: parsed.effort })
   })
+  ipcMain.handle(IPC.agentConfigure, (_e, key: unknown, config: unknown) => runtime.configure(Key.parse(key), Config.parse(config)))
   ipcMain.handle(IPC.agentSend, (_e, key: unknown, text: unknown) => runtime.send(Key.parse(key), Text.parse(text)))
   ipcMain.handle(IPC.agentInterrupt, (_e, key: unknown) => runtime.interrupt(Key.parse(key)))
   ipcMain.handle(IPC.agentPermission, (_e, key: unknown, requestId: unknown, decision: unknown) =>

@@ -28,6 +28,9 @@ function createWindow(): BrowserWindow {
     title: 'Vesper',
     icon: appIcon,
     autoHideMenuBar: true,
+    // Our own title strip in the page; the OS keeps only its window buttons, drawn over the app's background.
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#b8b8c8', height: 36 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -37,7 +40,10 @@ function createWindow(): BrowserWindow {
     }
   })
 
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    if (!process.env.VESPER_E2E_PROJECT && !process.env.VESPER_USER_DATA) win.maximize()
+    win.show()
+  })
 
   // Never open new Electron windows from content; send http(s) links to the system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {

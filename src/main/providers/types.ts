@@ -1,9 +1,10 @@
 import type { McpServerInfo } from '@shared/mcp'
-import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary, AgentConfig } from '@shared/agent'
 
 export interface ProviderSessionOptions {
   cwd: string
   resumeId?: string
+  config: AgentConfig
   env: Record<string, string | undefined>
   emit: (event: AgentEvent) => void
 }
@@ -13,6 +14,8 @@ export interface AgentSession {
   send(text: string): void
   interrupt(): Promise<void>
   respondPermission(requestId: string, decision: PermissionDecision): boolean
+  /** Switches model or effort live, for the next turns. */
+  configure(config: AgentConfig): Promise<void>
   close(): void
 }
 

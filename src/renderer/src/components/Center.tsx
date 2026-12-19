@@ -58,7 +58,9 @@ export function Center(): React.JSX.Element {
       {treeOpen && (
         <>
           <Panel id="tree" defaultSize="22" minSize={180}>
-            <FileTree />
+            <div className="slide-left">
+              <FileTree />
+            </div>
           </Panel>
           <Separator className="sep sep-v" />
         </>
@@ -80,9 +82,11 @@ export function Center(): React.JSX.Element {
                 </button>
               </div>
               <div className="center-body">
-                {active.kind === 'chat' && <Chat />}
-                {active.kind === 'changes' && <Changes />}
-                {active.kind === 'file' && <FileEditor path={active.path} />}
+                <div className="tab-view" key={active.kind === 'file' ? `f:${active.path}` : active.kind}>
+                  {active.kind === 'chat' && <Chat />}
+                  {active.kind === 'changes' && <Changes />}
+                  {active.kind === 'file' && <FileEditor path={active.path} />}
+                </div>
               </div>
             </div>
           </Panel>
@@ -90,7 +94,9 @@ export function Center(): React.JSX.Element {
             <>
               <Separator className="sep sep-h" />
               <Panel id="term" defaultSize="30" minSize={80}>
-                <TerminalPanel cwd={project.path} />
+                <div className="slide-up">
+                  <TerminalPanel cwd={project.path} />
+                </div>
               </Panel>
             </>
           )}

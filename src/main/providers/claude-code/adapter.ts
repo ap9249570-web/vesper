@@ -9,7 +9,7 @@ import type {
   Query,
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentConfig, AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
 import type { McpServerInfo } from '@shared/mcp'
 import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../types'
 import { InputQueue } from './input-queue'
@@ -75,6 +75,14 @@ class ClaudeCodeSession implements AgentSession {
     void this.run()
   }
 
+  async configure(config: AgentConfig): Promise<void> {
+    this.opts.config = { ...this.opts.config, ...config }
+    const q = this.query
+    if (!q) return // not started yet: the options above pick up the new values
+    if (config.model !== undefined) await q.setModel(config.model || undefined)
+    if (config.effort !== undefined) await q.applyFlagSettings({ effortLevel: config.effort })
+  }
+
   private emit(event: AgentEvent): void {
     if (!this.closed) this.opts.emit(event)
   }
@@ -108,6 +116,8 @@ class ClaudeCodeSession implements AgentSession {
         prompt: this.input,
         options: {
           cwd: this.opts.cwd,
+          ...(this.opts.config.model ? { model: this.opts.config.model } : {}),
+          ...(this.opts.config.effort ? { effort: this.opts.config.effort } : {}),
           resume: this.opts.resumeId,
           env: this.opts.env,
           includePartialMessages: true,
@@ -227,7 +237,12 @@ export class ClaudeCodeProvider implements AgentProvider {
           .map((c) => ({ name: c.name, description: c.description, argumentHint: c.argumentHint })),
         agents: init.agents.map((a) => ({ name: a.name, description: a.description })),
         plugins: Object.entries(enabled).map(([id, v]) => ({ id, enabled: v !== false })),
-        models: init.models.map((m) => ({ value: m.value, displayName: m.displayName, description: m.description })),
+        models: init.models.map((m) => ({
+          value: m.value,
+          displayName: m.displayName,
+          description: m.description,
+          efforts: m.supportsEffort ? (m.supportedEffortLevels ?? []) : []
+        })),
         account: accountLabel(init.account) || null
       }
     } finally {

@@ -6,6 +6,7 @@ import { McpPage } from './components/McpPage'
 import { Diagnostics } from './components/Diagnostics'
 import { Settings } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
+import { TitleBar } from './components/TitleBar'
 import { CommandPalette } from './components/CommandPalette'
 import { useVesper } from './state/store'
 import { useWorkspace } from './state/workspace'
@@ -44,6 +45,7 @@ export function App(): React.JSX.Element {
         <div className="aurora a2" />
         <div className="pattern" />
       </div>
+      <TitleBar />
       <Sidebar />
       <CommandPalette />
       <main className="content" key={view}>

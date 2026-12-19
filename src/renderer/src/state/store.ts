@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, EffortLevel, PermissionDecision, SessionSummary } from '@shared/agent'
 import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
 import { useWorkspace } from './workspace'
@@ -30,7 +30,11 @@ interface VesperState {
   inspection: { cwd: string; data: AgentInspection | null; error: string | null; loading: boolean } | null
   draft: string
   paletteOpen: boolean
+  model: string
+  effort: EffortLevel | null
 
+  setModel(model: string): void
+  setEffort(effort: EffortLevel | null): void
   setPalette(open: boolean): void
   setView(view: View): void
   toggleSidebar(): void
@@ -52,6 +56,25 @@ const message = (e: unknown): string => (e instanceof Error ? e.message.replace(
 export const useVesper = create<VesperState>((set, get) => ({
   view: 'chat',
   paletteOpen: false,
+  model: localStorage.getItem('vesper.model') ?? '',
+  effort: (localStorage.getItem('vesper.effort') as EffortLevel | null) || null,
+  setModel: (model) => {
+    localStorage.setItem('vesper.model', model)
+    // Keep the effort only if the new model supports it; otherwise fall back to that model's default.
+    const info = get().inspection?.data?.models.find((m) => m.value === model)
+    const effort = get().effort && info?.efforts.includes(get().effort!) ? get().effort : null
+    if (!effort) localStorage.removeItem('vesper.effort')
+    set({ model, effort })
+    const key = get().sessionKey
+    if (key) void window.vesper.agent.configure(key, { model, ...(effort ? { effort } : {}) }).catch((e: unknown) => set({ error: message(e) }))
+  },
+  setEffort: (effort) => {
+    if (effort) localStorage.setItem('vesper.effort', effort)
+    else localStorage.removeItem('vesper.effort')
+    set({ effort })
+    const key = get().sessionKey
+    if (key && effort) void window.vesper.agent.configure(key, { effort }).catch((e: unknown) => set({ error: message(e) }))
+  },
   setPalette: (open) => set({ paletteOpen: open }),
   projects: [],
   project: null,
@@ -127,7 +150,8 @@ export const useVesper = create<VesperState>((set, get) => ({
     if (prev) void window.vesper.agent.close(prev)
     set({ sessionKey: null, items: [], meta: null, runState: 'idle', error: null, resumedId: resumeId ?? null, view: 'chat' })
     try {
-      const { sessionKey, history } = await window.vesper.agent.start({ cwd: project.path, resumeId })
+      const { model, effort } = get()
+      const { sessionKey, history } = await window.vesper.agent.start({ cwd: project.path, resumeId, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
       set({ sessionKey, items: history.reduce(applyEvent, [] as TimelineItem[]) })
     } catch (e) {
       set({ error: message(e) })

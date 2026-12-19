@@ -4,7 +4,7 @@ import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
 import type { PluginsState } from '@shared/plugins'
 import type { McpCustom, McpState } from '@shared/mcp'
-import type { AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
+import type { AgentConfig, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
@@ -24,6 +24,7 @@ const api = {
   agent: {
     listSessions: (cwd: string): Promise<SessionSummary[]> => ipcRenderer.invoke(IPC.agentListSessions, cwd),
     inspect: (cwd: string): Promise<AgentInspection> => ipcRenderer.invoke(IPC.agentInspect, cwd),
+    configure: (sessionKey: string, config: AgentConfig): Promise<void> => ipcRenderer.invoke(IPC.agentConfigure, sessionKey, config),
     start: (req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> =>
       ipcRenderer.invoke(IPC.agentStart, req),
     send: (key: string, text: string): Promise<void> => ipcRenderer.invoke(IPC.agentSend, key, text),
