@@ -21,6 +21,11 @@ export function TerminalPanel({ cwd }: { cwd: string }): React.JSX.Element {
     term.loadAddon(fit)
     term.open(el)
     fit.fit()
+    // Layout can settle a frame later (resizable panels); refit then.
+    const raf = requestAnimationFrame(() => {
+      fit.fit()
+      if (id) void window.vesper.terminal.resize(id, term.cols, term.rows)
+    })
     let id: string | null = null
     let disposed = false
     const offData = window.vesper.terminal.onData((m) => m.id === id && term.write(m.data))
@@ -30,8 +35,14 @@ export function TerminalPanel({ cwd }: { cwd: string }): React.JSX.Element {
     window.vesper.terminal
       .create(cwd, term.cols, term.rows)
       .then((newId) => {
-        if (disposed) void window.vesper.terminal.kill(newId)
-        else id = newId
+        if (disposed) {
+          void window.vesper.terminal.kill(newId)
+          return
+        }
+        id = newId
+        // The panel may have been laid out while the shell was starting: send the real size now.
+        fit.fit()
+        void window.vesper.terminal.resize(newId, term.cols, term.rows)
       })
       .catch((e: unknown) => setStatus(`Терминал не запустился: ${e instanceof Error ? e.message : String(e)}`))
     const input = term.onData((d) => id && void window.vesper.terminal.write(id, d))
@@ -42,6 +53,7 @@ export function TerminalPanel({ cwd }: { cwd: string }): React.JSX.Element {
     ro.observe(el)
     return () => {
       disposed = true
+      cancelAnimationFrame(raf)
       ro.disconnect()
       input.dispose()
       offData()

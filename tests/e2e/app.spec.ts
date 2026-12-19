@@ -66,8 +66,9 @@ test('workspace: file tree, editor, live changes, git diff and terminal', async 
   await page.getByTestId('toggle-terminal').click()
   await expect(page.getByTestId('terminal')).toBeVisible()
   await page.locator('.xterm-helper-textarea').focus()
-  await page.keyboard.type('echo vesper-term-ok\r')
-  await expect(page.locator('.xterm-rows')).toContainText('vesper-term-ok', { timeout: 15_000 })
+  // The expected text appears only in the output, never in the typed command, so this proves output is visible.
+  await page.keyboard.type(process.platform === 'win32' ? 'echo ("vesper-"+(6*7))\r' : 'echo vesper-$((6*7))\r')
+  await expect(page.locator('.xterm-rows')).toContainText('vesper-42', { timeout: 15_000 })
   await app.close()
 })
 
