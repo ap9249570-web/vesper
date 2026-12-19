@@ -47,7 +47,12 @@ export function applyEvent(items: TimelineItem[], event: AgentEvent): TimelineIt
       const key = `t-${event.messageId}-${event.index}`
       const i = items.findIndex((it) => it.key === key)
       const item: TimelineItem = { kind: 'text', key, text: event.text, final: true }
-      return i === -1 ? [...items, item] : replaceAt(items, i, item)
+      if (i !== -1) return replaceAt(items, i, item)
+      // Block numbers can differ between the stream and the final message (a thinking block counted in one
+      // but not the other). The streamed draft of this same text is then replaced instead of duplicated.
+      const prefix = `t-${event.messageId}-`
+      const draft = items.findIndex((it) => it.kind === 'text' && !it.final && it.key.startsWith(prefix) && event.text.startsWith(it.text.trimEnd()))
+      return draft === -1 ? [...items, item] : replaceAt(items, draft, { ...item, key: items[draft]!.key })
     }
 
     case 'tool_use': {

@@ -32,3 +32,13 @@ describe('timeline', () => {
     expect(summarizeTool('Grep', { pattern: 'TODO', path: 'src' })).toBe('TODO в src')
   })
 })
+
+describe('timeline: stream and final message with different block numbers', () => {
+  it('replaces the streamed draft instead of showing the text twice', () => {
+    let items: TimelineItem[] = []
+    items = applyEvent(items, { type: 'text_delta', messageId: 'm1', index: 1, text: 'При' })
+    items = applyEvent(items, { type: 'text_delta', messageId: 'm1', index: 1, text: 'вет' })
+    items = applyEvent(items, { type: 'text', messageId: 'm1', index: 0, text: 'Привет' })
+    expect(items.filter((i) => i.kind === 'text')).toEqual([{ kind: 'text', key: 't-m1-1', text: 'Привет', final: true }])
+  })
+})

@@ -87,7 +87,11 @@ export async function ensureOllamaModel(model: string | undefined): Promise<{ co
     throw new Error(`Модель ${model} не скачана в Ollama. Скачай её во вкладке «Локальные» или выбери другую.`)
   }
   const show = await json<{ parameters?: string }>('/api/show', { method: 'POST', body: JSON.stringify({ model }) }).catch(() => null)
-  return { contextTokens: numCtx(show?.parameters) }
+  const contextTokens = numCtx(show?.parameters)
+  if (contextTokens !== null && contextTokens < 32768) {
+    throw new Error(`У модели ${model} контекст ${contextTokens} токенов, а запрос агента занимает около 18 тысяч. Нужна модель с контекстом от 32k, лучше от 64k.`)
+  }
+  return { contextTokens }
 }
 
 /**

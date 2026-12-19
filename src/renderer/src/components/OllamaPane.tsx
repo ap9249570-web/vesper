@@ -90,12 +90,12 @@ export function OllamaPane({ active, onPick }: { active: string | null; onPick(n
       {status.models.length === 0 && <div className="model-note">Моделей пока нет. Скачай одну ниже.</div>}
       {status.models.map((m: OllamaModel, i) => (
         <div key={m.name} className={`model-item ${active === m.name ? 'active' : ''}`} style={{ animationDelay: `${i * 25}ms` }}>
-          <button className="model-item-text as-btn" onClick={() => onPick(m.name)} disabled={m.tools === false} data-testid="model-item">
+          <button className="model-item-text as-btn" onClick={() => onPick(m.name)} disabled={m.tools === false || (m.contextSet !== null && m.contextSet < 32768)} data-testid="model-item">
             <span className="model-name">
               {m.name}
               {m.tools === false && <span className="model-tag warn">без инструментов</span>}
               {m.tools !== false && m.contextSet == null && (
-                <span className="model-tag warn" title="В модели не задан контекст, Ollama даст свой по умолчанию (на видеокартах до 24 ГБ это 4096 токенов). Агенту нужно от 64k.">
+                <span className="model-tag warn" title="В модели не задан контекст, и Ollama даст свой по умолчанию: на видеокартах до 24 ГБ это 4096 токенов. Агенту нужно от 32k, иначе запрос (около 18 тысяч токенов) не поместится.">
                   контекст по умолчанию
                 </span>
               )}

@@ -81,6 +81,8 @@ function Welcome({ project, resumed }: { project: string; resumed: boolean }): R
 }
 
 function Item({ item }: { item: TimelineItem }): React.JSX.Element {
+  // A local model costs nothing; the agent's dollar figure is priced as if it were Claude.
+  const local = useVesper((s) => s.provider === 'ollama')
   switch (item.kind) {
     case 'user':
       return <div className="msg msg-user">{item.text}</div>
@@ -102,7 +104,7 @@ function Item({ item }: { item: TimelineItem }): React.JSX.Element {
         <div className={`result ${item.ok ? '' : 'result-bad'}`} data-testid="result">
           {item.ok ? 'Готово' : item.subtype === 'success' ? 'Завершено с ошибкой' : `Завершено с ошибкой (${RESULT_REASON[item.subtype] ?? item.subtype})`} · {(item.durationMs / 1000).toFixed(1)} с · ходов:{' '}
           {item.turns}
-          {item.costUsd !== null ? ` · $${item.costUsd.toFixed(4)}` : ''}
+          {item.costUsd !== null && !local ? ` · $${item.costUsd.toFixed(4)}` : ''}
           {item.errors.length > 0 && <div className="mono small">{item.errors.join('\n')}</div>}
         </div>
       )
