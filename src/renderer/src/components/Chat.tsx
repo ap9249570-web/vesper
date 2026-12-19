@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Square } from 'lucide-react'
+import type { ProviderId } from '@shared/agent'
 import { useVesper } from '../state/store'
 import { summarizeTool, type TimelineItem } from '../state/timeline'
 import { VesperMark } from './VesperMark'
@@ -20,7 +21,7 @@ export function Chat(): React.JSX.Element {
       <div className="hero">
         <VesperMark className="hero-mark" />
         <h1>Добро пожаловать в Vesper</h1>
-        <p className="muted">Открой папку с кодом: Claude Code будет работать только в ней.</p>
+        <p className="muted">Открой папку с кодом: агент будет работать только в ней.</p>
         <button className="btn btn-primary" onClick={() => void useVesper.getState().openFolder()}>
           Открыть папку…
         </button>
@@ -51,13 +52,17 @@ const SUGGESTIONS = [
   'Напиши README для проекта'
 ]
 
+const AGENT_NAME: Record<ProviderId, string> = { 'claude-code': 'Claude', codex: 'ChatGPT', gemini: 'Gemini', ollama: 'Локальная модель' }
+const AGENT_FOR: Record<ProviderId, string> = { 'claude-code': 'Claude', codex: 'ChatGPT', gemini: 'Gemini', ollama: 'локальной модели' }
+
 function Welcome({ project, resumed }: { project: string; resumed: boolean }): React.JSX.Element {
   const setDraft = useVesper((s) => s.setDraft)
+  const agent = AGENT_NAME[useVesper((s) => s.provider)]
   return (
     <div className="welcome">
       <VesperMark className="hero-mark small" />
       <h1>Чем займёмся в {project}?</h1>
-      <p className="muted">{resumed ? 'Сессия готова, продолжай.' : 'Опиши задачу. Claude Code прочитает код, выполнит команды и покажет каждое действие.'}</p>
+      <p className="muted">{resumed ? 'Сессия готова, продолжай.' : `Опиши задачу. ${agent} прочитает код, выполнит команды и покажет каждое действие.`}</p>
       <div className="suggestions">
         {SUGGESTIONS.map((t, i) => (
           <button key={t} className="suggestion" style={{ animationDelay: `${80 + i * 40}ms` }} onClick={() => setDraft(t)}>
@@ -160,6 +165,7 @@ function PermissionCard({ item }: { item: Extract<TimelineItem, { kind: 'permiss
 }
 
 function Composer(): React.JSX.Element {
+  const provider = useVesper((s) => s.provider)
   const text = useVesper((s) => s.draft)
   const setText = useVesper((s) => s.setDraft)
   const runState = useVesper((s) => s.runState)
@@ -196,7 +202,7 @@ function Composer(): React.JSX.Element {
       <textarea
         ref={ref}
         value={text}
-        placeholder="Опиши задачу для Claude Code…"
+        placeholder={`Опиши задачу для ${AGENT_FOR[provider]}…`}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
