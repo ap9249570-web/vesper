@@ -339,3 +339,12 @@ h2.sub { font-size: 13px; margin: 24px 0 10px; color: var(--text-muted); text-tr
 .palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-hint { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
 .palette-empty { padding: 14px 10px; }
+
+/* Collapsible history */
+.section-toggle { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; border-radius: 6px; transition: color var(--fast), background var(--fast); }
+.section-toggle:hover { color: var(--text); background: var(--bg-hover); }
+.chev { transition: transform var(--mid) var(--ease); }
+.chev.open { transform: rotate(90deg); }
+.section-count { margin-left: auto; font-size: 10px; letter-spacing: 0; padding: 1px 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-muted); }
+.show-all { margin: 4px 6px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--accent-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.show-all:hover { background: var(--accent-soft); }

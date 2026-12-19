@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
+  ChevronRight,
   ChevronsUpDown,
   FolderOpen,
   MessageSquare,
@@ -103,7 +104,15 @@ export function Sidebar(): React.JSX.Element {
   const { project, sessions, meta, resumedId, view, sidebarCollapsed: collapsed, items } = useVesper()
   const { startSession, setView, toggleSidebar, setPalette } = useVesper.getState()
   const [filter, setFilter] = useState('')
-  const shown = filter ? sessions.filter((s) => s.title.toLowerCase().includes(filter.toLowerCase())) : sessions
+  const [historyOpen, setHistoryOpen] = useState(() => localStorage.getItem('vesper.historyOpen') !== '0')
+  const [showAll, setShowAll] = useState(false)
+  const toggleHistory = (): void => {
+    localStorage.setItem('vesper.historyOpen', historyOpen ? '0' : '1')
+    setHistoryOpen(!historyOpen)
+  }
+  const matched = filter ? sessions.filter((s) => s.title.toLowerCase().includes(filter.toLowerCase())) : sessions
+  const RECENT = 8
+  const shown = !historyOpen && !collapsed ? [] : filter || showAll ? matched : matched.slice(0, RECENT)
   const activeId = meta?.sessionId ?? resumedId
   const inNewChat = view === 'chat' && !activeId && items.length === 0
 
@@ -134,16 +143,22 @@ export function Sidebar(): React.JSX.Element {
       </button>
 
       <nav className="history" aria-label="История чатов">
-        {!collapsed && <div className="section-title">История</div>}
-        {!collapsed && sessions.length > 3 && (
+        {!collapsed && (
+          <button className="section-title section-toggle" onClick={toggleHistory} aria-expanded={historyOpen} data-testid="history-toggle">
+            <ChevronRight size={12} className={`chev ${historyOpen ? 'open' : ''}`} />
+            История
+            {sessions.length > 0 && <span className="section-count">{sessions.length}</span>}
+          </button>
+        )}
+        {!collapsed && historyOpen && sessions.length > 3 && (
           <div className="history-search">
             <Search size={13} />
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Поиск по чатам" data-testid="history-search" />
           </div>
         )}
         {filter && shown.length === 0 && !collapsed && <p className="hint-text">Ничего не найдено.</p>}
-        {!project && !collapsed && <p className="hint-text">Выбери проект, чтобы увидеть его чаты.</p>}
-        {project && sessions.length === 0 && !collapsed && <p className="hint-text">В этом проекте ещё нет чатов.</p>}
+        {!project && historyOpen && !collapsed && <p className="hint-text">Выбери проект, чтобы увидеть его чаты.</p>}
+        {project && historyOpen && sessions.length === 0 && !collapsed && <p className="hint-text">В этом проекте ещё нет чатов.</p>}
         {shown.map((s, i) => {
           const active = view === 'chat' && activeId === s.id
           return (
@@ -165,6 +180,11 @@ export function Sidebar(): React.JSX.Element {
             </button>
           )
         })}
+        {!collapsed && historyOpen && !filter && matched.length > RECENT && (
+          <button className="show-all" onClick={() => setShowAll(!showAll)} data-testid="history-show-all">
+            {showAll ? 'Свернуть' : `Показать все (${matched.length})`}
+          </button>
+        )}
       </nav>
 
       <nav className="sidebar-bottom" aria-label="Разделы">
