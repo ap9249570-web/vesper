@@ -55,6 +55,12 @@ const SUGGESTIONS = [
 const AGENT_NAME: Record<ProviderId, string> = { 'claude-code': 'Claude', codex: 'ChatGPT', gemini: 'Gemini', ollama: 'Локальная модель' }
 const AGENT_FOR: Record<ProviderId, string> = { 'claude-code': 'Claude', codex: 'ChatGPT', gemini: 'Gemini', ollama: 'локальной модели' }
 
+const RESULT_REASON: Record<string, string> = {
+  error_during_execution: 'сбой во время работы',
+  error_max_turns: 'достигнут предел ходов',
+  error_max_budget_usd: 'достигнут предел бюджета'
+}
+
 function Welcome({ project, resumed }: { project: string; resumed: boolean }): React.JSX.Element {
   const setDraft = useVesper((s) => s.setDraft)
   const agent = AGENT_NAME[useVesper((s) => s.provider)]
@@ -94,7 +100,7 @@ function Item({ item }: { item: TimelineItem }): React.JSX.Element {
     case 'result':
       return (
         <div className={`result ${item.ok ? '' : 'result-bad'}`} data-testid="result">
-          {item.ok ? 'Готово' : `Завершено с ошибкой (${item.subtype})`} · {(item.durationMs / 1000).toFixed(1)} с · ходов:{' '}
+          {item.ok ? 'Готово' : item.subtype === 'success' ? 'Завершено с ошибкой' : `Завершено с ошибкой (${RESULT_REASON[item.subtype] ?? item.subtype})`} · {(item.durationMs / 1000).toFixed(1)} с · ходов:{' '}
           {item.turns}
           {item.costUsd !== null ? ` · $${item.costUsd.toFixed(4)}` : ''}
           {item.errors.length > 0 && <div className="mono small">{item.errors.join('\n')}</div>}

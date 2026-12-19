@@ -74,7 +74,7 @@ export function numCtx(parameters: string | undefined): number | null {
 }
 
 /** Fails early, in plain words, when the chosen model is not on this computer or Ollama is off. */
-export async function ensureOllamaModel(model: string | undefined): Promise<void> {
+export async function ensureOllamaModel(model: string | undefined): Promise<{ contextTokens: number | null }> {
   if (!model) throw new Error('Выбери локальную модель во вкладке «Локальные».')
   let names: string[]
   try {
@@ -86,6 +86,8 @@ export async function ensureOllamaModel(model: string | undefined): Promise<void
   if (!names.includes(model) && !names.includes(want)) {
     throw new Error(`Модель ${model} не скачана в Ollama. Скачай её во вкладке «Локальные» или выбери другую.`)
   }
+  const show = await json<{ parameters?: string }>('/api/show', { method: 'POST', body: JSON.stringify({ model }) }).catch(() => null)
+  return { contextTokens: numCtx(show?.parameters) }
 }
 
 /**
@@ -93,10 +95,16 @@ export async function ensureOllamaModel(model: string | undefined): Promise<void
  * Every model alias the agent may use on its own (background tasks, subagents) maps to the chosen local
  * model, because Ollama has no Claude models and no /v1/models list to check names against.
  */
-export function ollamaAgentEnv(env: Record<string, string | undefined>, model: string): Record<string, string | undefined> {
+export function ollamaAgentEnv(
+  env: Record<string, string | undefined>,
+  model: string,
+  opts: { baseUrl?: string; contextTokens?: number | null } = {}
+): Record<string, string | undefined> {
   return {
     ...env,
-    ANTHROPIC_BASE_URL: ollamaBase(env as NodeJS.ProcessEnv),
+    ANTHROPIC_BASE_URL: opts.baseUrl ?? ollamaBase(env as NodeJS.ProcessEnv),
+    // The agent otherwise assumes a huge window for a model name it does not know.
+    ...(opts.contextTokens ? { CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(opts.contextTokens) } : {}),
     ANTHROPIC_AUTH_TOKEN: 'ollama',
     ANTHROPIC_API_KEY: '',
     ANTHROPIC_DEFAULT_OPUS_MODEL: model,

@@ -12,6 +12,7 @@ import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
 import { Projects } from './workspace/projects'
 import appIcon from '../../resources/icon.png?asset'
+import { stopOllamaProxy } from './providers/ollama-proxy'
 
 let runtime: AgentRuntime | null = null
 const terminals = new Terminals()
@@ -90,6 +91,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   runtime?.closeAll()
   terminals.killAll()
+  stopOllamaProxy()
 })
 
 app.on('window-all-closed', () => {
