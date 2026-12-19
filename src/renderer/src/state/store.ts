@@ -128,8 +128,9 @@ export const useVesper = create<VesperState>((set, get) => ({
     const effort = get().effort && info?.efforts.includes(get().effort!) ? get().effort : null
     if (!effort) localStorage.removeItem('vesper.effort')
     set({ model, effort, provider })
-    // Another provider is another agent: it starts a fresh chat.
-    if (switched) {
+    // Another provider is another agent: it starts a fresh chat. A local model is too: Ollama cannot
+    // swap the model inside a running agent (it has no model list for the agent to check against).
+    if (switched || provider === 'ollama') {
       if (get().project) void get().startSession()
       return
     }

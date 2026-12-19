@@ -24,14 +24,15 @@ export async function ollamaStatus(): Promise<OllamaStatus> {
   const models: OllamaModel[] = await Promise.all(
     tags.models.map(async (m) => {
       // The agent needs tool calling; Ollama reports it per model.
-      const show = await json<{ capabilities?: string[] }>('/api/show', { method: 'POST', body: JSON.stringify({ model: m.name }) }).catch(() => null)
+      const show = await json<{ capabilities?: string[]; parameters?: string }>('/api/show', { method: 'POST', body: JSON.stringify({ model: m.name }) }).catch(() => null)
       return {
         name: m.name,
         sizeBytes: m.size,
         parameters: m.details?.parameter_size ?? null,
         quantization: m.details?.quantization_level ?? null,
         family: m.details?.family ?? null,
-        tools: show?.capabilities ? show.capabilities.includes('tools') : null
+        tools: show?.capabilities ? show.capabilities.includes('tools') : null,
+        contextSet: numCtx(show?.parameters)
       }
     })
   )
@@ -66,7 +67,43 @@ export async function ollamaDelete(name: string): Promise<void> {
   if (!res.ok) throw new Error(`Ollama: ${res.status} ${await res.text().catch(() => '')}`.trim())
 }
 
-/** Claude Code pointed at Ollama's Anthropic-compatible API, as Ollama's own Claude Code guide describes. */
-export function ollamaAgentEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
-  return { ...env, ANTHROPIC_BASE_URL: ollamaBase(env as NodeJS.ProcessEnv), ANTHROPIC_AUTH_TOKEN: 'ollama', ANTHROPIC_API_KEY: '' }
+/** Reads `num_ctx 65536` from the parameters text that /api/show returns. */
+export function numCtx(parameters: string | undefined): number | null {
+  const m = parameters?.match(/^\s*num_ctx\s+(\d+)/m)
+  return m ? Number(m[1]) : null
+}
+
+/** Fails early, in plain words, when the chosen model is not on this computer or Ollama is off. */
+export async function ensureOllamaModel(model: string | undefined): Promise<void> {
+  if (!model) throw new Error('Выбери локальную модель во вкладке «Локальные».')
+  let names: string[]
+  try {
+    names = (await json<{ models: { name: string }[] }>('/api/tags', { signal: AbortSignal.timeout(3_000) })).models.map((m) => m.name)
+  } catch {
+    throw new Error('Ollama не запущена. Открой Ollama из меню «Пуск» и попробуй снова.')
+  }
+  const want = model.includes(':') ? model : `${model}:latest`
+  if (!names.includes(model) && !names.includes(want)) {
+    throw new Error(`Модель ${model} не скачана в Ollama. Скачай её во вкладке «Локальные» или выбери другую.`)
+  }
+}
+
+/**
+ * Claude Code pointed at Ollama's Anthropic-compatible API, as Ollama's own Claude Code guide describes.
+ * Every model alias the agent may use on its own (background tasks, subagents) maps to the chosen local
+ * model, because Ollama has no Claude models and no /v1/models list to check names against.
+ */
+export function ollamaAgentEnv(env: Record<string, string | undefined>, model: string): Record<string, string | undefined> {
+  return {
+    ...env,
+    ANTHROPIC_BASE_URL: ollamaBase(env as NodeJS.ProcessEnv),
+    ANTHROPIC_AUTH_TOKEN: 'ollama',
+    ANTHROPIC_API_KEY: '',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: model,
+    ANTHROPIC_DEFAULT_SONNET_MODEL: model,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: model,
+    ANTHROPIC_SMALL_FAST_MODEL: model,
+    CLAUDE_CODE_SUBAGENT_MODEL: model,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+  }
 }

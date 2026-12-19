@@ -89,6 +89,8 @@ export interface OllamaModel {
   family: string | null
   /** Whether the model can call tools (the agent needs this); null when Ollama did not say. */
   tools: boolean | null
+  /** num_ctx baked into the model (its Modelfile); null means Ollama's server default applies. */
+  contextSet: number | null
 }
 
 export interface OllamaStatus {

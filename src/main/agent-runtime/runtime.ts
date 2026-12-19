@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { AgentConfig, AgentEvent, PermissionDecision, StartSessionRequest } from '@shared/agent'
 import { IPC } from '@shared/ipc'
-import { ollamaAgentEnv } from '../providers/ollama'
+import { ensureOllamaModel, ollamaAgentEnv } from '../providers/ollama'
 import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../providers/types'
 
 interface LiveSession {
@@ -25,13 +25,14 @@ export class AgentRuntime {
     const codex = req.provider === 'codex'
     const ollama = req.provider === 'ollama'
     const gemini = req.provider === 'gemini'
+    if (ollama) await ensureOllamaModel(req.model)
     const history = req.resumeId && !codex && !ollama && !gemini ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
     const sessionKey = randomUUID()
     const session = (codex ? this.startCodex : gemini ? this.startGemini : (o: ProviderSessionOptions) => this.provider.start(o))({
       cwd: req.cwd,
       resumeId: codex || ollama || gemini ? undefined : req.resumeId,
       config: ollama ? { model: req.model } : { model: req.model, effort: req.effort },
-      env: ollama ? ollamaAgentEnv(this.env()) : this.env(),
+      env: ollama ? ollamaAgentEnv(this.env(), req.model!) : this.env(),
       emit: (event) => {
         if (!owner.isDestroyed()) owner.send(IPC.agentEvent, { sessionKey, event })
         if (event.type === 'status' && event.state === 'closed') this.sessions.delete(sessionKey)

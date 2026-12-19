@@ -94,6 +94,16 @@ export function OllamaPane({ active, onPick }: { active: string | null; onPick(n
             <span className="model-name">
               {m.name}
               {m.tools === false && <span className="model-tag warn">без инструментов</span>}
+              {m.tools !== false && m.contextSet == null && (
+                <span className="model-tag warn" title="В модели не задан контекст, Ollama даст свой по умолчанию (на видеокартах до 24 ГБ это 4096 токенов). Агенту нужно от 64k.">
+                  контекст по умолчанию
+                </span>
+              )}
+              {m.contextSet != null && (
+                <span className={`model-tag ${m.contextSet < 65536 ? 'warn' : ''}`} title="Контекст, заданный в самой модели. Агенту нужно от 64k.">
+                  контекст {Math.round(m.contextSet / 1024)}k
+                </span>
+              )}
             </span>
             <span className="model-desc">{[m.parameters, m.quantization, gb(m.sizeBytes)].filter(Boolean).join(' · ')}</span>
           </button>
