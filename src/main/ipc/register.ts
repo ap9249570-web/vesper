@@ -10,6 +10,9 @@ import { listDir, readProjectFile, watchProject, writeProjectFile } from '../wor
 import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
 import type { PluginManager } from '../plugins/cli'
+import { type McpManager, presetById, presetsFor } from '../plugins/mcp'
+import { McpCustomSchema, McpNameSchema, type McpState } from '@shared/mcp'
+import { homedir } from 'node:os'
 import { MarketplaceNameSchema, MarketplaceSourceSchema, PluginIdSchema } from '@shared/plugins'
 
 const Key = z.string().uuid()
@@ -24,11 +27,12 @@ interface Deps {
   secrets: Secrets
   terminals: Terminals
   plugins: PluginManager
+  mcp: McpManager
 }
 
 const Rel = z.string().max(4096)
 
-export function registerIpc({ runtime, provider, projects, secrets, terminals, plugins }: Deps): void {
+export function registerIpc({ runtime, provider, projects, secrets, terminals, plugins, mcp }: Deps): void {
   /** The agent may only run in folders the user picked through the dialog (kept in recent projects). */
   const assertKnownProject = (cwd: string): string => {
     const match = projects.recent().find((p) => p.path === cwd)
@@ -145,6 +149,34 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
     return true
   })
   ipcMain.handle(IPC.marketplaceRemove, (_e, name: unknown) => plugins.removeMarketplace(MarketplaceNameSchema.parse(name)))
+
+  // MCP servers: status from the real agent, changes through `claude mcp`. Servers are added for the user (all projects).
+  const mcpCwd = (cwd: unknown): string => (cwd == null ? homedir() : assertKnownProject(z.string().parse(cwd)))
+  ipcMain.handle(IPC.mcpState, async (_e, cwd: unknown): Promise<McpState> => ({
+    servers: await runtime.mcpStatus(mcpCwd(cwd)),
+    presets: presetsFor(process.platform)
+  }))
+  ipcMain.handle(IPC.mcpAddPreset, async (e, id: unknown) => {
+    const preset = presetById(z.string().max(64).parse(id))
+    if (!preset) throw new Error('Неизвестный набор')
+    const detail = [preset.description, preset.warning, `Команда: ${preset.config.command} ${preset.config.args.join(' ')}`].filter(Boolean).join('\n\n')
+    if (!(await confirm(e.sender, `Подключить «${preset.title}»?`, detail, 'Подключить'))) return false
+    await mcp.addPreset(preset.id)
+    return true
+  })
+  ipcMain.handle(IPC.mcpAddCustom, async (e, input: unknown) => {
+    const c = McpCustomSchema.parse(input)
+    const what = c.type === 'http' ? `Адрес: ${c.url}` : `Команда: ${c.command}`
+    if (!(await confirm(e.sender, `Подключить MCP-сервер ${c.name}?`, `${what}\n\nСервер будет работать с твоими правами. Подключай только то, чему доверяешь.`, 'Подключить'))) return false
+    await mcp.addCustom(c)
+    return true
+  })
+  ipcMain.handle(IPC.mcpRemove, async (e, name: unknown, scope: unknown, cwd: unknown) => {
+    const n = McpNameSchema.parse(name)
+    if (!(await confirm(e.sender, `Отключить MCP-сервер ${n}?`, 'Его настройка будет удалена из Claude Code.', 'Отключить'))) return false
+    await mcp.remove(n, z.string().max(20).nullable().parse(scope ?? null), cwd == null ? undefined : mcpCwd(cwd))
+    return true
+  })
 
   ipcMain.handle(IPC.settingsGet, (): SettingsInfo => ({
     hasApiKey: secrets.hasApiKey(),

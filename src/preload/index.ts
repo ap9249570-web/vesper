@@ -3,6 +3,7 @@ import { IPC, type ProjectInfo, type SettingsInfo } from '@shared/ipc'
 import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
 import type { PluginsState } from '@shared/plugins'
+import type { McpCustom, McpState } from '@shared/mcp'
 import type { AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -63,6 +64,12 @@ const api = {
     setEnabled: (id: string, enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.pluginsSetEnabled, id, enabled),
     addMarketplace: (source: string): Promise<boolean> => ipcRenderer.invoke(IPC.marketplaceAdd, source),
     removeMarketplace: (name: string): Promise<void> => ipcRenderer.invoke(IPC.marketplaceRemove, name)
+  },
+  mcp: {
+    state: (cwd: string | null): Promise<McpState> => ipcRenderer.invoke(IPC.mcpState, cwd),
+    addPreset: (id: string): Promise<boolean> => ipcRenderer.invoke(IPC.mcpAddPreset, id),
+    addCustom: (input: McpCustom): Promise<boolean> => ipcRenderer.invoke(IPC.mcpAddCustom, input),
+    remove: (name: string, scope: string | null, cwd: string | null): Promise<boolean> => ipcRenderer.invoke(IPC.mcpRemove, name, scope, cwd)
   },
   settings: {
     get: (): Promise<SettingsInfo> => ipcRenderer.invoke(IPC.settingsGet),

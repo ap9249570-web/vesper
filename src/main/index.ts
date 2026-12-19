@@ -4,6 +4,7 @@ import { AgentRuntime } from './agent-runtime/runtime'
 import { registerIpc } from './ipc/register'
 import { ClaudeCodeProvider, claudeBinaryPath } from './providers/claude-code/adapter'
 import { makeRunner, PluginManager } from './plugins/cli'
+import { McpManager } from './plugins/mcp'
 import { Secrets } from './security/secrets'
 import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
@@ -66,10 +67,12 @@ app.whenReady().then(() => {
     return apiKey ? { ...process.env, ANTHROPIC_API_KEY: apiKey } : { ...process.env }
   }
   runtime = new AgentRuntime(provider, agentEnv)
-  const plugins = new PluginManager(makeRunner(claudeBinaryPath, agentEnv))
+  const cli = makeRunner(claudeBinaryPath, agentEnv)
+  const plugins = new PluginManager(cli)
+  const mcp = new McpManager(cli)
   // E2E tests open a fixture folder without the native dialog.
   if (process.env.VESPER_E2E_PROJECT) projects.touch(process.env.VESPER_E2E_PROJECT)
-  registerIpc({ runtime, provider, projects, secrets, terminals, plugins })
+  registerIpc({ runtime, provider, projects, secrets, terminals, plugins, mcp })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

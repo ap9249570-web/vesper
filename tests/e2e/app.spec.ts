@@ -65,6 +65,27 @@ test('plugins page reads the real plugin state from Claude Code', async () => {
   await app.close()
 })
 
+test('MCP: connect the browser preset and see it running in the real agent', async () => {
+  test.setTimeout(240_000)
+  // A throwaway home, so the test never touches the real Claude Code config.
+  const home = mkdtempSync(join(tmpdir(), 'vesper-home-'))
+  const app = await launch({ HOME: home, USERPROFILE: home })
+  // Answer the main-process confirmation dialog with its first button ("Подключить").
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox
+  })
+  const page = await app.firstWindow()
+  await page.getByTestId('nav-mcp').click()
+  await expect(page.getByText('Пока ни одного.')).toBeVisible({ timeout: 90_000 })
+  const preset = page.getByTestId('mcp-preset').filter({ hasText: 'Playwright' })
+  await preset.getByRole('button', { name: 'Подключить' }).click()
+  const server = page.getByTestId('mcp-server').filter({ hasText: 'playwright' })
+  await expect(server).toBeVisible({ timeout: 150_000 })
+  console.log('mcp server:', await server.innerText())
+  await expect(server).toContainText('работает')
+  await app.close()
+})
+
 test('workspace: file tree, editor, live changes, git diff and terminal', async () => {
   const { execFileSync } = await import('node:child_process')
   const { writeFileSync } = await import('node:fs')

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, FolderOpen, FolderTree, MessageSquare, Plus, Puzzle, Search, Settings, Sparkles, SquareTerminal } from 'lucide-react'
+import { Activity, FolderOpen, FolderTree, MessageSquare, Plus, Puzzle, Search, Settings, Sparkles, SquareTerminal, Wrench } from 'lucide-react'
 import { useVesper } from '../state/store'
 import { useWorkspace } from '../state/workspace'
 
@@ -28,6 +28,7 @@ function buildCommands(): Command[] {
   cmds.push({ id: 'open', group: 'Действия', label: 'Открыть папку…', icon: FolderOpen, run: () => void v.openFolder() })
   cmds.push(
     { id: 'v-plugins', group: 'Разделы', label: 'Плагины', icon: Puzzle, run: () => v.setView('plugins') },
+    { id: 'v-mcp', group: 'Разделы', label: 'Инструменты (MCP): браузер, управление Windows…', icon: Wrench, run: () => v.setView('mcp') },
     { id: 'v-skills', group: 'Разделы', label: 'Скиллы и команды', icon: Sparkles, run: () => v.setView('skills') },
     { id: 'v-settings', group: 'Разделы', label: 'Настройки', icon: Settings, run: () => v.setView('settings') },
     { id: 'v-diag', group: 'Разделы', label: 'Диагностика', icon: Activity, run: () => v.setView('diagnostics') }

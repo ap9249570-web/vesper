@@ -11,7 +11,8 @@ import {
   Puzzle,
   Search,
   Settings as SettingsIcon,
-  Sparkles
+  Sparkles,
+  Wrench
 } from 'lucide-react'
 import { useVesper } from '../state/store'
 import { VesperMark } from './VesperMark'
@@ -95,6 +96,7 @@ function ProjectSwitcher({ collapsed }: { collapsed: boolean }): React.JSX.Eleme
 
 const NAV = [
   { view: 'plugins', label: 'Плагины', icon: Puzzle },
+  { view: 'mcp', label: 'Инструменты (MCP)', icon: Wrench },
   { view: 'skills', label: 'Скиллы и команды', icon: Sparkles },
   { view: 'settings', label: 'Настройки', icon: SettingsIcon },
   { view: 'diagnostics', label: 'Диагностика', icon: Activity }

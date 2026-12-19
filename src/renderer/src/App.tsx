@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import './editor/monaco'
 import { PluginsPage, SkillsPage } from './components/AgentPages'
 import { Center } from './components/Center'
+import { McpPage } from './components/McpPage'
 import { Diagnostics } from './components/Diagnostics'
 import { Settings } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
@@ -49,6 +50,7 @@ export function App(): React.JSX.Element {
         {view === 'chat' && <Center />}
         {view === 'plugins' && <PluginsPage />}
         {view === 'skills' && <SkillsPage />}
+        {view === 'mcp' && <McpPage />}
         {view === 'diagnostics' && (
           <div className="scroll-pad">
             <Diagnostics />

@@ -4,7 +4,7 @@ import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
 import { useWorkspace } from './workspace'
 
-type View = 'chat' | 'plugins' | 'skills' | 'diagnostics' | 'settings'
+type View = 'chat' | 'plugins' | 'mcp' | 'skills' | 'diagnostics' | 'settings'
 type RunState = 'idle' | 'running' | 'stopped' | 'closed'
 
 interface SessionMeta {

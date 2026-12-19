@@ -33,7 +33,11 @@ export const IPC = {
   pluginsUninstall: 'plugins:uninstall',
   pluginsSetEnabled: 'plugins:set-enabled',
   marketplaceAdd: 'plugins:marketplace-add',
-  marketplaceRemove: 'plugins:marketplace-remove'
+  marketplaceRemove: 'plugins:marketplace-remove',
+  mcpState: 'mcp:state',
+  mcpAddPreset: 'mcp:add-preset',
+  mcpAddCustom: 'mcp:add-custom',
+  mcpRemove: 'mcp:remove'
 } as const
 
 export interface ProjectInfo {

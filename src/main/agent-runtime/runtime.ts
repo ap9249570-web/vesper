@@ -35,6 +35,10 @@ export class AgentRuntime {
     return { sessionKey, history }
   }
 
+  mcpStatus(cwd: string) {
+    return this.provider.mcpStatus(cwd, this.env())
+  }
+
   inspect(cwd: string) {
     return this.provider.inspect(cwd, this.env())
   }

@@ -1,3 +1,4 @@
+import type { McpServerInfo } from '@shared/mcp'
 import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
 
 export interface ProviderSessionOptions {
@@ -24,4 +25,5 @@ export interface AgentProvider {
   loadHistory(cwd: string, sessionId: string): Promise<AgentEvent[]>
   /** Commands, skills, agents and plugins the agent would load in this folder. */
   inspect(cwd: string, env: Record<string, string | undefined>): Promise<AgentInspection>
+  mcpStatus(cwd: string, env: Record<string, string | undefined>): Promise<McpServerInfo[]>
 }

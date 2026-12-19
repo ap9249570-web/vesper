@@ -10,6 +10,7 @@ import type {
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { McpServerInfo } from '@shared/mcp'
 import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../types'
 import { InputQueue } from './input-queue'
 import { mapStoredMessage, StreamMapper } from './mapper'
@@ -229,6 +230,37 @@ export class ClaudeCodeProvider implements AgentProvider {
         models: init.models.map((m) => ({ value: m.value, displayName: m.displayName, description: m.description })),
         account: accountLabel(init.account) || null
       }
+    } finally {
+      input.close()
+      q.close()
+    }
+  }
+
+  /** Starts the agent without a prompt and reads the real connection state of every MCP server it would use. */
+  async mcpStatus(cwd: string, env: Record<string, string | undefined>): Promise<McpServerInfo[]> {
+    const sdk = await loadSdk()
+    const input = new InputQueue<SDKUserMessage>()
+    const q = sdk.query({ prompt: input, options: { cwd, env, pathToClaudeCodeExecutable: packagedBinaryPath() } })
+    try {
+      await q.initializationResult()
+      let list = await q.mcpServerStatus()
+      // Servers connect in the background; give slow ones (npx downloads) a little time.
+      for (let i = 0; i < 40 && list.some((s) => s.status === 'pending'); i++) {
+        await new Promise((r) => setTimeout(r, 500))
+        list = await q.mcpServerStatus()
+      }
+      return list.map((s) => {
+        const cfg = (s.config ?? {}) as { url?: string; command?: string; args?: string[] }
+        return {
+          name: s.name,
+          status: s.status,
+          scope: s.scope ?? null,
+          source: s.source ?? null,
+          error: s.error ?? null,
+          target: cfg.url ?? [cfg.command, ...(cfg.args ?? [])].filter(Boolean).join(' '),
+          tools: (s.tools ?? []).map((t) => ({ name: t.name, description: t.description ?? '' }))
+        }
+      })
     } finally {
       input.close()
       q.close()
