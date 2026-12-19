@@ -98,10 +98,48 @@ test('model picker lists Claude and Codex models from the agents themselves', as
   await page.getByTestId('project-item').first().click()
   await page.getByTestId('model-picker').click()
   await expect(page.getByTestId('model-item').filter({ hasText: 'Opus' }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('model-item').filter({ hasText: 'Haiku' }).first()).toBeVisible()
   // Codex answers model/list without sign-in; with a fresh CODEX_HOME it reports no account.
+  await page.getByTestId('provider-tab-codex').click()
   await expect(page.getByTestId('model-item').filter({ hasText: 'GPT' }).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('codex-login')).toBeVisible()
   await expect(page.getByTestId('effort-slider')).toBeVisible()
+  await app.close()
+})
+
+test('settings survive a restart: project, model, panels', async () => {
+  test.setTimeout(150_000)
+  const userData = mkdtempSync(join(tmpdir(), 'vesper-ud-'))
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  let app = await launch({ VESPER_E2E_PROJECT: project, VESPER_USER_DATA: userData })
+  let page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('model-picker').click()
+  await page.getByTestId('model-item').filter({ hasText: 'Sonnet' }).first().click({ timeout: 60_000 })
+  await page.getByTestId('toggle-tree').click()
+  await expect(page.getByTestId('file-tree')).toBeVisible()
+  await app.close()
+
+  app = await launch({ VESPER_E2E_PROJECT: project, VESPER_USER_DATA: userData })
+  page = await app.firstWindow()
+  // No clicks: the last project, model and open panels come back on their own.
+  await expect(page.getByTestId('file-tree')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('model-picker')).toContainText('Sonnet', { timeout: 60_000 })
+  await app.close()
+})
+
+test('local models tab reports Ollama honestly when it is not running', async () => {
+  test.setTimeout(120_000)
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  // A port where nothing listens, so the test does not depend on a local Ollama.
+  const app = await launch({ VESPER_E2E_PROJECT: project, OLLAMA_HOST: '127.0.0.1:9' })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('model-picker').click({ timeout: 60_000 })
+  await page.getByTestId('provider-tab-ollama').click()
+  await expect(page.getByText('Ollama не запущена или не установлена.')).toBeVisible({ timeout: 15_000 })
   await app.close()
 })
 
@@ -202,6 +240,7 @@ test('real Codex round trip (VESPER_E2E_CODEX=1)', async () => {
   await page.getByTestId('project-switcher').click()
   await page.getByTestId('project-item').first().click()
   await page.getByTestId('model-picker').click()
+  await page.getByTestId('provider-tab-codex').click()
   await page.getByTestId('model-item').filter({ hasText: 'GPT' }).first().click({ timeout: 60_000 })
   await page.getByTestId('composer').fill('Reply with exactly the word: pong. Do not run any commands.')
   await page.getByTestId('send').click()

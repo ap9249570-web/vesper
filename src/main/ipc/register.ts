@@ -11,6 +11,8 @@ import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
 import type { PluginManager } from '../plugins/cli'
 import { codexInfo, codexLogin } from '../providers/codex/adapter'
+import { ollamaDelete, ollamaPull, ollamaStatus } from '../providers/ollama'
+import type { OllamaPullProgress } from '@shared/agent'
 import { type McpManager, presetById, presetsFor } from '../plugins/mcp'
 import { McpCustomSchema, McpNameSchema, type McpState } from '@shared/mcp'
 import { homedir } from 'node:os'
@@ -20,10 +22,11 @@ const Key = z.string().uuid()
 const Text = z.string().min(1).max(200_000)
 const Decision = z.enum(['allow', 'allow_always', 'deny'])
 const Config = z.object({
-  model: z.string().max(200).regex(/^[\w.\-[\]]*$/).optional(),
+  model: z.string().max(200).regex(/^[\w.\-[\]/:]*$/).optional(),
   effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']).optional()
 })
-const StartReq = Config.extend({ provider: z.enum(['claude-code', 'codex']).optional(), cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
+const OllamaName = z.string().regex(/^[\w.\-/:]{1,200}$/, 'Неверное имя модели').refine((s) => !s.startsWith('-'))
+const StartReq = Config.extend({ provider: z.enum(['claude-code', 'codex', 'ollama']).optional(), cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
 
 interface Deps {
   runtime: AgentRuntime
@@ -67,6 +70,29 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
   })
   ipcMain.handle(IPC.codexInfo, () => codexInfo(process.env))
   ipcMain.handle(IPC.codexLogin, () => codexLogin(process.env))
+  // Local models: Ollama's own HTTP API. Downloads and deletes ask first in the main process.
+  ipcMain.handle(IPC.ollamaStatus, () => ollamaStatus())
+  ipcMain.handle(IPC.ollamaPull, async (e, name: unknown) => {
+    const n = OllamaName.parse(name)
+    if (!(await confirm(e.sender, `Скачать модель ${n}?`, 'Локальные модели весят от нескольких до десятков гигабайт. Скачивание идёт через Ollama.', 'Скачать'))) return false
+    const report = (p: Omit<OllamaPullProgress, 'name'>): void => {
+      if (!e.sender.isDestroyed()) e.sender.send(IPC.ollamaPullProgress, { name: n, ...p })
+    }
+    try {
+      await ollamaPull(n, (status, fraction) => report({ status, fraction, done: false, error: null }))
+      report({ status: 'success', fraction: 1, done: true, error: null })
+    } catch (err) {
+      report({ status: 'error', fraction: null, done: true, error: err instanceof Error ? err.message : String(err) })
+      throw err
+    }
+    return true
+  })
+  ipcMain.handle(IPC.ollamaDelete, async (e, name: unknown) => {
+    const n = OllamaName.parse(name)
+    if (!(await confirm(e.sender, `Удалить модель ${n}?`, 'Файлы модели будут удалены с диска.', 'Удалить'))) return false
+    await ollamaDelete(n)
+    return true
+  })
   ipcMain.handle(IPC.agentConfigure, (_e, key: unknown, config: unknown) => runtime.configure(Key.parse(key), Config.parse(config)))
   ipcMain.handle(IPC.agentSend, (_e, key: unknown, text: unknown) => runtime.send(Key.parse(key), Text.parse(text)))
   ipcMain.handle(IPC.agentInterrupt, (_e, key: unknown) => runtime.interrupt(Key.parse(key)))

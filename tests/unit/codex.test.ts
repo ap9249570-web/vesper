@@ -26,3 +26,12 @@ describe('CodexMapper', () => {
     expect(out[1]).toMatchObject({ type: 'tool_result', isError: true })
   })
 })
+
+describe('model use-for chips', () => {
+  it('reads chips only from phrases in the provider description', async () => {
+    const { purposeChips } = await import('../../src/renderer/src/components/model-notes')
+    expect(purposeChips('Opus 5.5 · For complex work and everyday tasks')).toEqual(['сложные задачи', 'повседневка'])
+    expect(purposeChips('Fast, go-to model for coding and everyday work.')).toEqual(['код', 'повседневка', 'быстро'])
+    expect(purposeChips('Something neutral')).toEqual([])
+  })
+})

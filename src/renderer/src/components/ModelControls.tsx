@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Cpu, LogIn, RefreshCw, Sparkle } from 'lucide-react'
+import { Check, ChevronDown, Cpu, HardDrive, LogIn, RefreshCw, Sparkle } from 'lucide-react'
 import type { EffortLevel, ModelOption, ProviderId } from '@shared/agent'
 import { useVesper } from '../state/store'
+import { OllamaPane } from './OllamaPane'
+import { purposeChips } from './model-notes'
 
 const EFFORT_LABEL: Record<EffortLevel, string> = {
   minimal: 'Минимум',
@@ -23,6 +25,7 @@ function useCurrentModel(): ModelOption | undefined {
   const model = useVesper((s) => s.model)
   const claude = useVesper((s) => s.inspection?.data?.models)
   const codex = useVesper((s) => s.codex.info?.models)
+  if (provider === 'ollama') return model ? { value: model, displayName: model, description: '', efforts: [] } : undefined
   if (provider === 'codex') return codex?.find((m) => m.value === model) ?? codex?.find((m) => m.isDefault) ?? codex?.[0]
   return claude?.find((m) => m.value === (model || 'default')) ?? claude?.[0]
 }
@@ -36,6 +39,13 @@ function ModelRow({ m, active, tag, onPick, delay }: { m: ModelOption; active: b
           {tag && <span className="model-tag">{tag}</span>}
         </span>
         <span className="model-desc">{m.description}</span>
+        {purposeChips(m.description).length > 0 && (
+          <span className="use-for">
+            {purposeChips(m.description).map((c) => (
+              <span key={c}>{c}</span>
+            ))}
+          </span>
+        )}
       </span>
       {active && <Check size={14} />}
     </button>
@@ -51,6 +61,7 @@ export function ModelPicker(): React.JSX.Element | null {
   const { setModel, loadCodex } = useVesper.getState()
   const current = useCurrentModel()
   const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<ProviderId>(provider)
   const [loggingIn, setLoggingIn] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -87,50 +98,79 @@ export function ModelPicker(): React.JSX.Element | null {
       setLoggingIn(false)
     }
   }
-  const claudeCount = claude?.models.length ?? 0
 
   return (
     <div className="model-picker" ref={ref}>
-      <button className={`chip ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Модель" data-testid="model-picker">
-        {provider === 'codex' ? <Sparkle size={13} /> : <Cpu size={13} />}
+      <button className={`chip ${open ? 'on' : ''}`} onClick={() => {
+          setTab(provider)
+          setOpen(!open)
+        }} title="Модель" data-testid="model-picker">
+        {provider === 'codex' ? <Sparkle size={13} /> : provider === 'ollama' ? <HardDrive size={13} /> : <Cpu size={13} />}
         <span>{current?.displayName ?? 'Модель'}</span>
         <ChevronDown size={13} className={`chev-down ${open ? 'open' : ''}`} />
       </button>
       {open && (
         <div className="model-menu" role="listbox">
-          <div className="model-menu-title">
-            <span>Claude</span>
-            {claude?.account && <span className="plan-pill" title={claude.account}>{claude.account}</span>}
-          </div>
-          {(claude?.models ?? []).map((m, i) => (
-            <ModelRow
-              key={`c-${m.value}`}
-              m={m}
-              active={provider === 'claude-code' && m.value === (model || 'default')}
-              tag={CODING.has(m.value) ? 'для кода' : undefined}
-              delay={i * 25}
-              onPick={() => pick(m.value === 'default' ? '' : m.value, 'claude-code')}
-            />
-          ))}
-
-          <div className="model-menu-title">
-            <span>ChatGPT · Codex</span>
-            {codex.info?.account ? <span className="plan-pill" title={codex.info.account}>{codex.info.account}</span> : codex.loading ? <RefreshCw size={11} className="spin" /> : null}
-          </div>
-          {codex.error && <div className="model-note bad-text">{codex.error}</div>}
-          {codex.info && !codex.info.account && (
-            <div className="model-note">
-              Нет входа в ChatGPT.
-              <button className="btn btn-primary btn-sm" disabled={loggingIn} onClick={() => void login()} data-testid="codex-login">
-                {loggingIn ? <RefreshCw size={12} className="spin" /> : <LogIn size={12} />} {loggingIn ? 'Жду браузер…' : 'Войти в ChatGPT'}
+          <div className="provider-tabs" role="tablist">
+            {(
+              [
+                ['claude-code', 'Anthropic'],
+                ['codex', 'OpenAI'],
+                ['ollama', 'Локальные']
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)} data-testid={`provider-tab-${id}`}>
+                {label}
+                {provider === id && <span className="dot" />}
               </button>
-              {loginError && <span className="bad-text">{loginError}</span>}
-            </div>
-          )}
-          {(codex.info?.models ?? []).map((m, i) => (
-            <ModelRow key={`x-${m.value}`} m={m} active={provider === 'codex' && current?.value === m.value} delay={(claudeCount + i) * 25} onPick={() => pick(m.value, 'codex')} />
-          ))}
-          {codex.info && <div className="model-note muted">Codex работает в песочнице: меняет файлы только в папке проекта и не спрашивает разрешений. Другой провайдер начинает новый чат.</div>}
+            ))}
+            <span className="provider-glider" style={{ transform: `translateX(${(['claude-code', 'codex', 'ollama'] as const).indexOf(tab as 'codex') * 100}%)` }} />
+          </div>
+
+          <div className="provider-pane" key={tab}>
+            {tab === 'ollama' ? (
+              <OllamaPane active={provider === 'ollama' ? model : null} onPick={(name) => pick(name, 'ollama')} />
+            ) : tab === 'claude-code' ? (
+              <>
+                <div className="model-menu-title">
+                  <span>Claude</span>
+                  {claude?.account && <span className="plan-pill" title={claude.account}>{claude.account}</span>}
+                </div>
+                {!claude && <div className="model-note">Открой проект, чтобы увидеть модели Claude.</div>}
+                {(claude?.models ?? []).map((m, i) => (
+                  <ModelRow
+                    key={`c-${m.value}`}
+                    m={m}
+                    active={provider === 'claude-code' && m.value === (model || 'default')}
+                    tag={CODING.has(m.value) ? 'для кода' : undefined}
+                    delay={i * 25}
+                    onPick={() => pick(m.value === 'default' ? '' : m.value, 'claude-code')}
+                  />
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="model-menu-title">
+                  <span>ChatGPT · Codex</span>
+                  {codex.info?.account ? <span className="plan-pill" title={codex.info.account}>{codex.info.account}</span> : codex.loading ? <RefreshCw size={11} className="spin" /> : null}
+                </div>
+                {codex.error && <div className="model-note bad-text">{codex.error}</div>}
+                {codex.info && !codex.info.account && (
+                  <div className="model-note">
+                    Нет входа в ChatGPT.
+                    <button className="btn btn-primary btn-sm" disabled={loggingIn} onClick={() => void login()} data-testid="codex-login">
+                      {loggingIn ? <RefreshCw size={12} className="spin" /> : <LogIn size={12} />} {loggingIn ? 'Жду браузер…' : 'Войти в ChatGPT'}
+                    </button>
+                    {loginError && <span className="bad-text">{loginError}</span>}
+                  </div>
+                )}
+                {(codex.info?.models ?? []).map((m, i) => (
+                  <ModelRow key={`x-${m.value}`} m={m} active={provider === 'codex' && current?.value === m.value} delay={i * 25} onPick={() => pick(m.value, 'codex')} />
+                ))}
+                {codex.info && <div className="model-note muted">Codex работает в песочнице: меняет файлы только в папке проекта и не спрашивает разрешений. Другой провайдер начинает новый чат.</div>}
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

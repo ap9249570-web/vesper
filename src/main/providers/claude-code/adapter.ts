@@ -55,7 +55,7 @@ function packagedBinaryPath(): string | undefined {
 function accountLabel(a: { apiKeySource?: string; subscriptionType?: string; email?: string }): string {
   return a.apiKeySource
     ? `API-ключ (${a.apiKeySource})`
-    : [a.subscriptionType && `Claude ${a.subscriptionType}`, a.email].filter(Boolean).join(' · ')
+    : [a.subscriptionType && (/^claude/i.test(a.subscriptionType) ? a.subscriptionType : `Claude ${a.subscriptionType}`), a.email].filter(Boolean).join(' · ')
 }
 
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const

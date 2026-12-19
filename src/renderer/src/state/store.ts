@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentEvent, AgentInspection, CodexInfo, EffortLevel, PermissionDecision, ProviderId, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, CodexInfo, EffortLevel, OllamaPullProgress, OllamaStatus, PermissionDecision, ProviderId, SessionSummary } from '@shared/agent'
 import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
 import { useWorkspace } from './workspace'
@@ -34,6 +34,9 @@ interface VesperState {
   model: string
   effort: EffortLevel | null
   codex: { info: CodexInfo | null; error: string | null; loading: boolean }
+  ollama: { status: OllamaStatus | null; error: string | null; loading: boolean; pulls: Record<string, OllamaPullProgress> }
+  loadOllama(): Promise<void>
+  onOllamaProgress(p: OllamaPullProgress): void
 
   loadCodex(): Promise<void>
   setModel(model: string, provider?: ProviderId): void
@@ -61,6 +64,19 @@ export const useVesper = create<VesperState>((set, get) => ({
   paletteOpen: false,
   provider: (localStorage.getItem('vesper.provider') as ProviderId | null) ?? 'claude-code',
   codex: { info: null, error: null, loading: false },
+  ollama: { status: null, error: null, loading: false, pulls: {} },
+  loadOllama: async () => {
+    set({ ollama: { ...get().ollama, loading: true } })
+    try {
+      set({ ollama: { ...get().ollama, status: await window.vesper.agent.ollamaStatus(), error: null, loading: false } })
+    } catch (e) {
+      set({ ollama: { ...get().ollama, error: message(e), loading: false } })
+    }
+  },
+  onOllamaProgress: (p) => {
+    set({ ollama: { ...get().ollama, pulls: { ...get().ollama.pulls, [p.name]: p } } })
+    if (p.done && !p.error) void get().loadOllama()
+  },
   loadCodex: async () => {
     set({ codex: { ...get().codex, loading: true } })
     try {
@@ -76,7 +92,7 @@ export const useVesper = create<VesperState>((set, get) => ({
     localStorage.setItem('vesper.provider', provider)
     const switched = provider !== get().provider
     // Keep the effort only if the new model supports it; otherwise fall back to that model's default.
-    const list = provider === 'codex' ? get().codex.info?.models : get().inspection?.data?.models
+    const list = provider === 'codex' ? get().codex.info?.models : provider === 'ollama' ? [] : get().inspection?.data?.models
     const info = list?.find((m) => m.value === model)
     const effort = get().effort && info?.efforts.includes(get().effort!) ? get().effort : null
     if (!effort) localStorage.removeItem('vesper.effort')
@@ -137,7 +153,12 @@ export const useVesper = create<VesperState>((set, get) => ({
   },
 
   loadProjects: async () => {
-    set({ projects: await window.vesper.projects.recent() })
+    const projects = await window.vesper.projects.recent()
+    set({ projects })
+    // Reopen the project from last time, if it is still a known project.
+    const last = localStorage.getItem('vesper.lastProject')
+    const match = last ? projects.find((p) => p.path === last) : undefined
+    if (match && !get().project) await get().selectProject(match)
   },
 
   openFolder: async () => {
@@ -146,6 +167,7 @@ export const useVesper = create<VesperState>((set, get) => ({
   },
 
   selectProject: async (project) => {
+    localStorage.setItem('vesper.lastProject', project.path)
     const prev = get().sessionKey
     if (prev) void window.vesper.agent.close(prev)
     set({ project, sessionKey: null, resumedId: null, items: [], meta: null, runState: 'idle', error: null, view: 'chat', inspection: null })

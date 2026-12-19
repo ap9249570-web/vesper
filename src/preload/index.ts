@@ -4,7 +4,7 @@ import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
 import type { PluginsState } from '@shared/plugins'
 import type { McpCustom, McpState } from '@shared/mcp'
-import type { AgentConfig, CodexInfo, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
+import type { AgentConfig, CodexInfo, OllamaPullProgress, OllamaStatus, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
@@ -26,6 +26,10 @@ const api = {
     inspect: (cwd: string): Promise<AgentInspection> => ipcRenderer.invoke(IPC.agentInspect, cwd),
     codexInfo: (): Promise<CodexInfo> => ipcRenderer.invoke(IPC.codexInfo),
     codexLogin: (): Promise<void> => ipcRenderer.invoke(IPC.codexLogin),
+    ollamaStatus: (): Promise<OllamaStatus> => ipcRenderer.invoke(IPC.ollamaStatus),
+    ollamaPull: (name: string): Promise<boolean> => ipcRenderer.invoke(IPC.ollamaPull, name),
+    ollamaDelete: (name: string): Promise<boolean> => ipcRenderer.invoke(IPC.ollamaDelete, name),
+    onOllamaProgress: (listener: (p: OllamaPullProgress) => void): (() => void) => subscribe(IPC.ollamaPullProgress, listener),
     configure: (sessionKey: string, config: AgentConfig): Promise<void> => ipcRenderer.invoke(IPC.agentConfigure, sessionKey, config),
     start: (req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> =>
       ipcRenderer.invoke(IPC.agentStart, req),

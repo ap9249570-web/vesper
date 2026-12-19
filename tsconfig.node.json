@@ -14,5 +14,5 @@
     "noEmit": true,
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
-  "include": ["electron.vite.config.mts", "src/main/**/*", "src/preload/**/*", "src/shared/**/*", "src/renderer/src/state/timeline.ts", "tests/**/*", "vitest.config.mts", "playwright.config.mts"]
+  "include": ["electron.vite.config.mts", "src/main/**/*", "src/preload/**/*", "src/shared/**/*", "src/renderer/src/state/timeline.ts", "src/renderer/src/components/model-notes.ts", "tests/**/*", "vitest.config.mts", "playwright.config.mts"]
 }

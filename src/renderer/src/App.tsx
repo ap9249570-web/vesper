@@ -17,6 +17,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     void useVesper.getState().loadProjects()
     const offAgent = window.vesper.agent.onEvent(({ sessionKey, event }) => useVesper.getState().handleEvent(sessionKey, event))
+    const offOllama = window.vesper.agent.onOllamaProgress((p) => useVesper.getState().onOllamaProgress(p))
     const offFs = window.vesper.fs.onChanged(({ root, paths }) => {
       if (root === useWorkspace.getState().root) void useWorkspace.getState().onFsChanged(paths)
     })
@@ -33,6 +34,7 @@ export function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => {
       offAgent()
+      offOllama()
       offFs()
       window.removeEventListener('keydown', onKey)
     }

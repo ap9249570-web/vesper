@@ -44,8 +44,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   files: [],
   active: { kind: 'chat' },
   git: null,
-  terminalOpen: false,
-  treeOpen: false,
+  terminalOpen: localStorage.getItem('vesper.terminalOpen') === '1',
+  treeOpen: localStorage.getItem('vesper.treeOpen') === '1',
   error: null,
 
   setRoot: async (root) => {
@@ -158,6 +158,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     await get().refreshGit()
   },
 
-  toggleTerminal: () => set({ terminalOpen: !get().terminalOpen }),
-  toggleTree: () => set({ treeOpen: !get().treeOpen })
+  toggleTerminal: () => {
+    localStorage.setItem('vesper.terminalOpen', get().terminalOpen ? '0' : '1')
+    set({ terminalOpen: !get().terminalOpen })
+  },
+  toggleTree: () => {
+    localStorage.setItem('vesper.treeOpen', get().treeOpen ? '0' : '1')
+    set({ treeOpen: !get().treeOpen })
+  }
 }))

@@ -52,7 +52,7 @@ export interface AgentEventEnvelope {
 /** Effort names across providers (Claude: low…max; Codex adds minimal, ultra, persistent). */
 export type EffortLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
 export const EFFORT_LEVELS: EffortLevel[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
-export type ProviderId = 'claude-code' | 'codex'
+export type ProviderId = 'claude-code' | 'codex' | 'ollama'
 
 /** Model and reasoning effort for a session. Empty means the agent's own default. */
 export interface AgentConfig {
@@ -72,6 +72,30 @@ export interface CodexInfo {
   models: (ModelOption & { isDefault: boolean })[]
   account: string | null
   plan: string | null
+}
+
+export interface OllamaModel {
+  name: string
+  sizeBytes: number
+  parameters: string | null
+  quantization: string | null
+  family: string | null
+  /** Whether the model can call tools (the agent needs this); null when Ollama did not say. */
+  tools: boolean | null
+}
+
+export interface OllamaStatus {
+  running: boolean
+  version: string | null
+  models: OllamaModel[]
+}
+
+export interface OllamaPullProgress {
+  name: string
+  status: string
+  fraction: number | null
+  done: boolean
+  error: string | null
 }
 
 export interface StartSessionRequest extends AgentConfig {
