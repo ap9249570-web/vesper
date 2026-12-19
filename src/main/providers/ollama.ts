@@ -73,6 +73,18 @@ export function numCtx(parameters: string | undefined): number | null {
   return m ? Number(m[1]) : null
 }
 
+/** Loads the model (an empty prompt only loads it) and returns context_length from /api/ps. */
+async function loadedContext(model: string): Promise<number | null> {
+  try {
+    await json('/api/generate', { method: 'POST', body: JSON.stringify({ model, prompt: '', keep_alive: '10m' }), signal: AbortSignal.timeout(120_000) })
+    const ps = await json<{ models: { name: string; model?: string; context_length?: number }[] }>('/api/ps')
+    const m = ps.models.find((x) => x.name === model || x.model === model || x.name === `${model}:latest`)
+    return typeof m?.context_length === 'number' ? m.context_length : null
+  } catch {
+    return null
+  }
+}
+
 /** Fails early, in plain words, when the chosen model is not on this computer or Ollama is off. */
 export async function ensureOllamaModel(model: string | undefined): Promise<{ contextTokens: number | null }> {
   if (!model) throw new Error('Выбери локальную модель во вкладке «Локальные».')
@@ -87,7 +99,8 @@ export async function ensureOllamaModel(model: string | undefined): Promise<{ co
     throw new Error(`Модель ${model} не скачана в Ollama. Скачай её во вкладке «Локальные» или выбери другую.`)
   }
   const show = await json<{ parameters?: string }>('/api/show', { method: 'POST', body: JSON.stringify({ model }) }).catch(() => null)
-  const contextTokens = numCtx(show?.parameters)
+  // No num_ctx in the model: the server default applies. Load the model and read the real size.
+  const contextTokens = numCtx(show?.parameters) ?? (await loadedContext(model))
   if (contextTokens !== null && contextTokens < 32768) {
     throw new Error(`У модели ${model} контекст ${contextTokens} токенов, а запрос агента занимает около 18 тысяч. Нужна модель с контекстом от 32k, лучше от 64k.`)
   }
