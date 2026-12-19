@@ -3,6 +3,7 @@ import { ArrowUp, Square } from 'lucide-react'
 import { useVesper } from '../state/store'
 import { summarizeTool, type TimelineItem } from '../state/timeline'
 import { VesperMark } from './VesperMark'
+import { Markdown } from './Markdown'
 
 export function Chat(): React.JSX.Element {
   const { project, items, runState, error, sessionKey } = useVesper()
@@ -74,7 +75,9 @@ function Item({ item }: { item: TimelineItem }): React.JSX.Element {
       return (
         <div className="msg msg-agent">
           <span className="agent-dot" aria-hidden />
-          <div className="msg-agent-text">{item.text}</div>
+          <div className="msg-agent-text">
+            <Markdown text={item.text} />
+          </div>
         </div>
       )
     case 'tool':

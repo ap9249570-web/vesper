@@ -5,6 +5,7 @@ import { Center } from './components/Center'
 import { Diagnostics } from './components/Diagnostics'
 import { Settings } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
+import { CommandPalette } from './components/CommandPalette'
 import { useVesper } from './state/store'
 import { useWorkspace } from './state/workspace'
 
@@ -20,7 +21,8 @@ export function App(): React.JSX.Element {
     const onKey = (e: KeyboardEvent): void => {
       if (!e.ctrlKey) return
       const k = e.key.toLowerCase()
-      if (e.key === '`') useWorkspace.getState().toggleTerminal()
+      if (k === 'k') useVesper.getState().setPalette(!useVesper.getState().paletteOpen)
+      else if (e.key === '`') useWorkspace.getState().toggleTerminal()
       else if (k === 'b') useWorkspace.getState().toggleTree()
       else if (k === 'n' && useVesper.getState().project) void useVesper.getState().startSession()
       else return
@@ -42,6 +44,7 @@ export function App(): React.JSX.Element {
         <div className="pattern" />
       </div>
       <Sidebar />
+      <CommandPalette />
       <main className="content" key={view}>
         {view === 'chat' && <Center />}
         {view === 'plugins' && <PluginsPage />}

@@ -34,6 +34,19 @@ test('an opened project shows its chat and real (empty) session list', async () 
   await app.close()
 })
 
+test('Ctrl+K palette jumps to a section', async () => {
+  const app = await launch()
+  const page = await app.firstWindow()
+  await expect(page.getByTestId('sidebar')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(page.getByTestId('palette')).toBeVisible()
+  await page.getByTestId('palette-input').fill('диагн')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('palette')).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Диагностика окружения' })).toBeVisible()
+  await app.close()
+})
+
 test('workspace: file tree, editor, live changes, git diff and terminal', async () => {
   const { execFileSync } = await import('node:child_process')
   const { writeFileSync } = await import('node:fs')

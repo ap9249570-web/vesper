@@ -29,7 +29,9 @@ interface VesperState {
   sidebarCollapsed: boolean
   inspection: { cwd: string; data: AgentInspection | null; error: string | null; loading: boolean } | null
   draft: string
+  paletteOpen: boolean
 
+  setPalette(open: boolean): void
   setView(view: View): void
   toggleSidebar(): void
   setDraft(text: string): void
@@ -49,6 +51,8 @@ const message = (e: unknown): string => (e instanceof Error ? e.message.replace(
 
 export const useVesper = create<VesperState>((set, get) => ({
   view: 'chat',
+  paletteOpen: false,
+  setPalette: (open) => set({ paletteOpen: open }),
   projects: [],
   project: null,
   sessions: [],

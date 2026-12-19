@@ -51,6 +51,15 @@ const EXT_LANG: Record<string, string> = {
   lua: 'lua', dart: 'dart', vue: 'html', svelte: 'html', dockerfile: 'dockerfile'
 }
 
+const FENCE_ALIAS: Record<string, string> = { ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript', sh: 'shell', bash: 'shell', zsh: 'shell', ps1: 'powershell', py: 'python', rs: 'rust', yml: 'yaml', md: 'markdown', 'c++': 'cpp', cs: 'csharp' }
+
+// Maps a markdown fence tag (```ts, ```bash) to a Monaco language id.
+export function languageForFence(tag: string): string {
+  const t = tag.toLowerCase()
+  if (FENCE_ALIAS[t]) return FENCE_ALIAS[t]
+  return monaco.languages.getLanguages().some((l) => l.id === t) ? t : 'plaintext'
+}
+
 export function languageFor(path: string): string {
   const name = path.split('/').pop()?.toLowerCase() ?? ''
   if (name === 'dockerfile') return 'dockerfile'
@@ -68,4 +77,10 @@ export const EDITOR_OPTIONS = {
   renderLineHighlight: 'line' as const,
   automaticLayout: true,
   padding: { top: 8 }
+}
+
+// Highlights a code snippet with the same tokenizer the editor uses. Returns escaped HTML.
+export function colorize(code: string, lang: string): Promise<string> {
+  monaco.editor.setTheme('vesper-dark')
+  return monaco.editor.colorize(code, lang, { tabSize: 2 })
 }

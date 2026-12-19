@@ -8,6 +8,7 @@ import {
   PanelLeftOpen,
   Plus,
   Puzzle,
+  Search,
   Settings as SettingsIcon,
   Sparkles
 } from 'lucide-react'
@@ -100,7 +101,9 @@ const NAV = [
 
 export function Sidebar(): React.JSX.Element {
   const { project, sessions, meta, resumedId, view, sidebarCollapsed: collapsed, items } = useVesper()
-  const { startSession, setView, toggleSidebar } = useVesper.getState()
+  const { startSession, setView, toggleSidebar, setPalette } = useVesper.getState()
+  const [filter, setFilter] = useState('')
+  const shown = filter ? sessions.filter((s) => s.title.toLowerCase().includes(filter.toLowerCase())) : sessions
   const activeId = meta?.sessionId ?? resumedId
   const inNewChat = view === 'chat' && !activeId && items.length === 0
 
@@ -132,9 +135,16 @@ export function Sidebar(): React.JSX.Element {
 
       <nav className="history" aria-label="История чатов">
         {!collapsed && <div className="section-title">История</div>}
+        {!collapsed && sessions.length > 3 && (
+          <div className="history-search">
+            <Search size={13} />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Поиск по чатам" data-testid="history-search" />
+          </div>
+        )}
+        {filter && shown.length === 0 && !collapsed && <p className="hint-text">Ничего не найдено.</p>}
         {!project && !collapsed && <p className="hint-text">Выбери проект, чтобы увидеть его чаты.</p>}
         {project && sessions.length === 0 && !collapsed && <p className="hint-text">В этом проекте ещё нет чатов.</p>}
-        {sessions.map((s, i) => {
+        {shown.map((s, i) => {
           const active = view === 'chat' && activeId === s.id
           return (
             <button
@@ -158,6 +168,11 @@ export function Sidebar(): React.JSX.Element {
       </nav>
 
       <nav className="sidebar-bottom" aria-label="Разделы">
+        <button className="nav-item palette-open" onClick={() => setPalette(true)} title="Быстрый поиск (Ctrl+K)" data-testid="open-palette">
+          <Search size={16} className="nav-icon" />
+          {!collapsed && <span className="nav-label">Быстрый поиск</span>}
+          {!collapsed && <kbd>Ctrl K</kbd>}
+        </button>
         {NAV.map(({ view: v, label, icon: Icon }) => (
           <button key={v} className={`nav-item ${view === v ? 'active' : ''}`} onClick={() => setView(v)} title={label} data-testid={`nav-${v}`}>
             <Icon size={16} className="nav-icon" />
