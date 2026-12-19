@@ -5,6 +5,9 @@ import type { AgentRuntime } from '../agent-runtime/runtime'
 import { runDiagnostics } from '../diagnostics'
 import type { AgentProvider } from '../providers/types'
 import type { Secrets } from '../security/secrets'
+import type { Terminals } from '../terminal/terminals'
+import { listDir, readProjectFile, watchProject, writeProjectFile } from '../workspace/files'
+import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
 
 const Key = z.string().uuid()
@@ -17,9 +20,12 @@ interface Deps {
   provider: AgentProvider
   projects: Projects
   secrets: Secrets
+  terminals: Terminals
 }
 
-export function registerIpc({ runtime, provider, projects, secrets }: Deps): void {
+const Rel = z.string().max(4096)
+
+export function registerIpc({ runtime, provider, projects, secrets, terminals }: Deps): void {
   /** The agent may only run in folders the user picked through the dialog (kept in recent projects). */
   const assertKnownProject = (cwd: string): string => {
     const match = projects.recent().find((p) => p.path === cwd)
@@ -52,6 +58,58 @@ export function registerIpc({ runtime, provider, projects, secrets }: Deps): voi
     runtime.respondPermission(Key.parse(key), Key.parse(requestId), Decision.parse(decision))
   )
   ipcMain.handle(IPC.agentClose, (_e, key: unknown) => runtime.close(Key.parse(key)))
+
+  // Files: always resolved inside a known project root.
+  const root = (cwd: unknown): string => assertKnownProject(z.string().parse(cwd))
+  ipcMain.handle(IPC.fsList, (_e, cwd: unknown, rel: unknown) => listDir(root(cwd), Rel.parse(rel)))
+  ipcMain.handle(IPC.fsRead, (_e, cwd: unknown, rel: unknown) => readProjectFile(root(cwd), Rel.parse(rel)))
+  ipcMain.handle(IPC.fsWrite, (_e, cwd: unknown, rel: unknown, content: unknown) =>
+    writeProjectFile(root(cwd), Rel.parse(rel), z.string().max(4 * 1024 * 1024).parse(content))
+  )
+  const watchers = new Map<number, () => void>()
+  ipcMain.handle(IPC.fsWatch, (e, cwd: unknown) => {
+    const id = e.sender.id
+    watchers.get(id)?.()
+    watchers.delete(id)
+    if (cwd === null) return
+    const r = root(cwd)
+    const stop = watchProject(r, (paths) => !e.sender.isDestroyed() && e.sender.send(IPC.fsChanged, { root: r, paths }))
+    watchers.set(id, stop)
+    e.sender.once('destroyed', () => {
+      watchers.get(id)?.()
+      watchers.delete(id)
+    })
+  })
+
+  ipcMain.handle(IPC.gitStatus, (_e, cwd: unknown) => gitStatus(root(cwd)))
+  ipcMain.handle(IPC.gitDiff, (_e, cwd: unknown, rel: unknown) => gitDiff(root(cwd), Rel.parse(rel)))
+  ipcMain.handle(IPC.gitRestore, async (e, cwd: unknown, rel: unknown) => {
+    const r = root(cwd)
+    const path = Rel.parse(rel)
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const opts = {
+      type: 'warning' as const,
+      buttons: ['Откатить', 'Отмена'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Откатить изменения',
+      message: `Вернуть ${path} к последнему коммиту?`,
+      detail: 'Изменения в этом файле будут потеряны. Новый неотслеживаемый файл будет удалён.'
+    }
+    const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+    if (response !== 0) return false
+    await gitRestore(r, path)
+    return true
+  })
+
+  ipcMain.handle(IPC.termCreate, (e, cwd: unknown, cols: unknown, rows: unknown) =>
+    terminals.create(e.sender, root(cwd), z.number().int().min(2).max(1000).parse(cols), z.number().int().min(1).max(500).parse(rows))
+  )
+  ipcMain.handle(IPC.termWrite, (_e, id: unknown, data: unknown) => terminals.write(Key.parse(id), z.string().max(1_000_000).parse(data)))
+  ipcMain.handle(IPC.termResize, (_e, id: unknown, cols: unknown, rows: unknown) =>
+    terminals.resize(Key.parse(id), z.number().int().parse(cols), z.number().int().parse(rows))
+  )
+  ipcMain.handle(IPC.termKill, (_e, id: unknown) => terminals.kill(Key.parse(id)))
 
   ipcMain.handle(IPC.settingsGet, (): SettingsInfo => ({
     hasApiKey: secrets.hasApiKey(),

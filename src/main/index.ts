@@ -4,10 +4,12 @@ import { AgentRuntime } from './agent-runtime/runtime'
 import { registerIpc } from './ipc/register'
 import { ClaudeCodeProvider } from './providers/claude-code/adapter'
 import { Secrets } from './security/secrets'
+import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
 import { Projects } from './workspace/projects'
 
 let runtime: AgentRuntime | null = null
+const terminals = new Terminals()
 
 // Lets E2E tests run against a throwaway profile instead of the user's real one.
 if (process.env.VESPER_USER_DATA) app.setPath('userData', process.env.VESPER_USER_DATA)
@@ -62,14 +64,17 @@ app.whenReady().then(() => {
   })
   // E2E tests open a fixture folder without the native dialog.
   if (process.env.VESPER_E2E_PROJECT) projects.touch(process.env.VESPER_E2E_PROJECT)
-  registerIpc({ runtime, provider, projects, secrets })
+  registerIpc({ runtime, provider, projects, secrets, terminals })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
-app.on('before-quit', () => runtime?.closeAll())
+app.on('before-quit', () => {
+  runtime?.closeAll()
+  terminals.killAll()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

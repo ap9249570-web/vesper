@@ -33,6 +33,44 @@ test('an opened project shows its chat and real (empty) session list', async () 
   await app.close()
 })
 
+test('workspace: file tree, editor, live changes, git diff and terminal', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { writeFileSync } = await import('node:fs')
+  const project = mkdtempSync(join(tmpdir(), 'vesper-ws-'))
+  const g = (...args: string[]): void => {
+    execFileSync('git', args, { cwd: project })
+  }
+  writeFileSync(join(project, 'hello.ts'), 'export const a = 1\n')
+  g('init', '-q')
+  g('-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '.')
+  g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init')
+
+  const app = await launch({ VESPER_E2E_PROJECT: project })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-item').first().click()
+
+  // Tree lists the real file; opening it shows Monaco with its content.
+  await page.getByTestId('tree-row').filter({ hasText: 'hello.ts' }).click()
+  await expect(page.locator('.monaco-editor .view-lines')).toContainText('export const a = 1')
+
+  // A change made on disk (as the agent would) shows up live in the changes tab.
+  writeFileSync(join(project, 'hello.ts'), 'export const a = 2\n')
+  writeFileSync(join(project, 'new.txt'), 'x\n')
+  await expect(page.getByTestId('tab-changes')).toContainText('2', { timeout: 10_000 })
+  await expect(page.locator('.monaco-editor .view-lines').first()).toContainText('export const a = 2')
+  await page.getByTestId('tab-changes').click()
+  await expect(page.getByTestId('changes')).toContainText('new.txt')
+  await expect(page.locator('.monaco-diff-editor')).toBeVisible()
+
+  // The terminal runs a real shell in the project folder.
+  await page.getByTestId('toggle-terminal').click()
+  await expect(page.getByTestId('terminal')).toBeVisible()
+  await page.locator('.xterm-helper-textarea').focus()
+  await page.keyboard.type('echo vesper-term-ok\r')
+  await expect(page.locator('.xterm-rows')).toContainText('vesper-term-ok', { timeout: 15_000 })
+  await app.close()
+})
+
 // Talks to the real Claude Code agent: opt-in, because it uses the account's quota.
 test('real agent round trip (VESPER_E2E_AGENT=1)', async () => {
   test.skip(!process.env.VESPER_E2E_AGENT, 'set VESPER_E2E_AGENT=1 to run against the real agent')

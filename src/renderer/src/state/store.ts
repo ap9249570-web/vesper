@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { AgentEvent, PermissionDecision, SessionSummary } from '@shared/agent'
 import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
+import { useWorkspace } from './workspace'
 
 type View = 'chat' | 'diagnostics' | 'settings'
 type RunState = 'idle' | 'running' | 'stopped' | 'closed'
@@ -69,6 +70,7 @@ export const useVesper = create<VesperState>((set, get) => ({
     if (prev) void window.vesper.agent.close(prev)
     set({ project, sessionKey: null, resumedId: null, items: [], meta: null, runState: 'idle', error: null, view: 'chat' })
     await get().loadProjects()
+    void useWorkspace.getState().setRoot(project.path)
     await get().refreshSessions()
   },
 

@@ -12,7 +12,21 @@ export const IPC = {
   agentListSessions: 'agent:list-sessions',
   agentEvent: 'agent:event',
   settingsGet: 'settings:get',
-  settingsSetApiKey: 'settings:set-api-key'
+  settingsSetApiKey: 'settings:set-api-key',
+  fsList: 'fs:list',
+  fsRead: 'fs:read',
+  fsWrite: 'fs:write',
+  fsWatch: 'fs:watch',
+  fsChanged: 'fs:changed',
+  gitStatus: 'git:status',
+  gitDiff: 'git:diff',
+  gitRestore: 'git:restore',
+  termCreate: 'terminal:create',
+  termWrite: 'terminal:write',
+  termResize: 'terminal:resize',
+  termKill: 'terminal:kill',
+  termData: 'terminal:data',
+  termExit: 'terminal:exit'
 } as const
 
 export interface ProjectInfo {

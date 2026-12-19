@@ -1,7 +1,14 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type ProjectInfo, type SettingsInfo } from '@shared/ipc'
 import type { DiagnosticsReport } from '@shared/diagnostics'
+import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
 import type { AgentEvent, AgentEventEnvelope, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
+
+function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
 
 const api = {
   diagnostics: {
@@ -26,6 +33,26 @@ const api = {
       ipcRenderer.on(IPC.agentEvent, handler)
       return () => ipcRenderer.removeListener(IPC.agentEvent, handler)
     }
+  },
+  fs: {
+    list: (cwd: string, rel: string): Promise<DirEntry[]> => ipcRenderer.invoke(IPC.fsList, cwd, rel),
+    read: (cwd: string, rel: string): Promise<FileContent> => ipcRenderer.invoke(IPC.fsRead, cwd, rel),
+    write: (cwd: string, rel: string, content: string): Promise<void> => ipcRenderer.invoke(IPC.fsWrite, cwd, rel, content),
+    watch: (cwd: string | null): Promise<void> => ipcRenderer.invoke(IPC.fsWatch, cwd),
+    onChanged: (listener: (change: WorkspaceChange) => void): (() => void) => subscribe(IPC.fsChanged, listener)
+  },
+  git: {
+    status: (cwd: string): Promise<GitStatus> => ipcRenderer.invoke(IPC.gitStatus, cwd),
+    diff: (cwd: string, rel: string): Promise<GitDiff> => ipcRenderer.invoke(IPC.gitDiff, cwd, rel),
+    restore: (cwd: string, rel: string): Promise<boolean> => ipcRenderer.invoke(IPC.gitRestore, cwd, rel)
+  },
+  terminal: {
+    create: (cwd: string, cols: number, rows: number): Promise<string> => ipcRenderer.invoke(IPC.termCreate, cwd, cols, rows),
+    write: (id: string, data: string): Promise<void> => ipcRenderer.invoke(IPC.termWrite, id, data),
+    resize: (id: string, cols: number, rows: number): Promise<void> => ipcRenderer.invoke(IPC.termResize, id, cols, rows),
+    kill: (id: string): Promise<void> => ipcRenderer.invoke(IPC.termKill, id),
+    onData: (listener: (m: { id: string; data: string }) => void): (() => void) => subscribe(IPC.termData, listener),
+    onExit: (listener: (m: { id: string; exitCode: number }) => void): (() => void) => subscribe(IPC.termExit, listener)
   },
   settings: {
     get: (): Promise<SettingsInfo> => ipcRenderer.invoke(IPC.settingsGet),
