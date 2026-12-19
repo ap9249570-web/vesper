@@ -12,6 +12,7 @@ import {
   Search,
   Settings as SettingsIcon,
   Sparkles,
+  Trash2,
   Wrench
 } from 'lucide-react'
 import { useVesper } from '../state/store'
@@ -104,6 +105,7 @@ const NAV = [
 
 export function Sidebar(): React.JSX.Element {
   const { project, sessions, meta, resumedId, view, sidebarCollapsed: collapsed, items } = useVesper()
+  const deleteSessions = useVesper((s) => s.deleteSessions)
   const { startSession, setView, toggleSidebar, setPalette } = useVesper.getState()
   const [filter, setFilter] = useState('')
   const [historyOpen, setHistoryOpen] = useState(() => localStorage.getItem('vesper.historyOpen') !== '0')
@@ -152,6 +154,11 @@ export function Sidebar(): React.JSX.Element {
             {sessions.length > 0 && <span className="section-count">{sessions.length}</span>}
           </button>
         )}
+        {!collapsed && historyOpen && sessions.length > 0 && (
+          <button className="history-clear" onClick={() => void deleteSessions(sessions.map((s) => s.id))} title="Удалить все чаты этого проекта" data-testid="history-clear">
+            <Trash2 size={12} /> Очистить
+          </button>
+        )}
         {!collapsed && historyOpen && sessions.length > 3 && (
           <div className="history-search">
             <Search size={13} />
@@ -164,22 +171,27 @@ export function Sidebar(): React.JSX.Element {
         {shown.map((s, i) => {
           const active = view === 'chat' && activeId === s.id
           return (
-            <button
-              key={s.id}
-              className={`nav-item history-item ${active ? 'active' : ''}`}
-              style={{ animationDelay: `${Math.min(i, 12) * 20}ms` }}
-              onClick={() => void startSession(s.id)}
-              title={s.title}
-              data-testid="history-item"
-            >
-              <MessageSquare size={15} className="nav-icon" />
+            <div key={s.id} className="history-row" style={{ animationDelay: `${Math.min(i, 12) * 20}ms` }}>
+              <button
+                className={`nav-item history-item ${active ? 'active' : ''}`}
+                onClick={() => void startSession(s.id)}
+                title={s.title}
+                data-testid="history-item"
+              >
+                <MessageSquare size={15} className="nav-icon" />
+                {!collapsed && (
+                  <>
+                    <span className="nav-label">{s.title}</span>
+                    <span className="nav-meta">{timeAgo(s.lastModified)}</span>
+                  </>
+                )}
+              </button>
               {!collapsed && (
-                <>
-                  <span className="nav-label">{s.title}</span>
-                  <span className="nav-meta">{timeAgo(s.lastModified)}</span>
-                </>
+                <button className="history-del" onClick={() => void deleteSessions([s.id])} title="Удалить чат" data-testid="history-delete">
+                  <Trash2 size={13} />
+                </button>
               )}
-            </button>
+            </div>
           )
         })}
         {!collapsed && historyOpen && !filter && matched.length > RECENT && (

@@ -10,6 +10,7 @@ export const IPC = {
   agentPermission: 'agent:permission',
   agentClose: 'agent:close',
   agentListSessions: 'agent:list-sessions',
+  agentDeleteSessions: 'agent:delete-sessions',
   agentInspect: 'agent:inspect',
   agentConfigure: 'agent:configure',
   voiceStatus: 'voice:status',

@@ -24,6 +24,8 @@ export interface AgentProvider {
   readonly displayName: string
   start(options: ProviderSessionOptions): AgentSession
   listSessions(cwd: string): Promise<SessionSummary[]>
+  /** Deletes saved chats of this project; returns how many were removed. */
+  deleteSessions(cwd: string, ids: string[]): Promise<number>
   /** Replays a stored transcript as the same events a live session emits. */
   loadHistory(cwd: string, sessionId: string): Promise<AgentEvent[]>
   /** Commands, skills, agents and plugins the agent would load in this folder. */

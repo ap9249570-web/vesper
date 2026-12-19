@@ -62,6 +62,13 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
   })
   ipcMain.handle(IPC.projectsRemove, (_e, path: unknown) => projects.remove(z.string().parse(path)))
 
+  ipcMain.handle(IPC.agentDeleteSessions, async (e, cwd: unknown, ids: unknown) => {
+    const dir = assertKnownProject(z.string().parse(cwd))
+    const list = z.array(z.string().uuid()).min(1).max(500).parse(ids)
+    const title = list.length === 1 ? 'Удалить этот чат?' : `Удалить все чаты проекта (${list.length})?`
+    if (!(await confirm(e.sender, title, 'Переписка удалится с диска без возможности вернуть. Это те же чаты, что видны в Claude Code для этой папки.', 'Удалить'))) return 0
+    return provider.deleteSessions(dir, list)
+  })
   ipcMain.handle(IPC.agentListSessions, (_e, cwd: unknown) => provider.listSessions(assertKnownProject(z.string().parse(cwd))))
   ipcMain.handle(IPC.agentInspect, (_e, cwd: unknown) => runtime.inspect(assertKnownProject(z.string().parse(cwd))))
   ipcMain.handle(IPC.agentStart, (e, req: unknown) => {

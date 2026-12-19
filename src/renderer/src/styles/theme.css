@@ -595,3 +595,13 @@ b.ok { color: #6ee7b7; } b.warm { color: #fcd34d; } b.hot { color: #fca5a5; } b.
 .voice-dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
 .voice-note { position: absolute; bottom: calc(100% + 10px); right: 0; width: max-content; max-width: 300px; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: #15151d; font-size: 12px; color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: menu-in 220ms cubic-bezier(0.2, 1.2, 0.3, 1) both; z-index: 25; }
+
+/* History: delete one chat or all */
+.history-row { position: relative; animation: rise var(--mid) var(--ease) both; }
+.history-row .history-item { animation: none; padding-right: 30px; }
+.history-del { position: absolute; right: 4px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--text-muted); opacity: 0; cursor: pointer; transition: opacity var(--fast), color var(--fast), background var(--fast); }
+.history-row:hover .history-del, .history-del:focus-visible { opacity: 1; }
+.history-row:hover .nav-meta { opacity: 0; }
+.history-del:hover { color: #fca5a5; background: rgba(244, 63, 94, 0.12); }
+.history-clear { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 6px auto; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-muted); font: inherit; font-size: 11px; cursor: pointer; align-self: flex-end; transition: color var(--fast), background var(--fast); }
+.history-clear:hover { color: #fca5a5; background: rgba(244, 63, 94, 0.1); }

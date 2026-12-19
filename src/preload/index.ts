@@ -29,6 +29,7 @@ const api = {
   },
   agent: {
     listSessions: (cwd: string): Promise<SessionSummary[]> => ipcRenderer.invoke(IPC.agentListSessions, cwd),
+    deleteSessions: (cwd: string, ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.agentDeleteSessions, cwd, ids),
     inspect: (cwd: string): Promise<AgentInspection> => ipcRenderer.invoke(IPC.agentInspect, cwd),
     codexInfo: (): Promise<CodexInfo> => ipcRenderer.invoke(IPC.codexInfo),
     codexLimits: (): Promise<UsageLimits> => ipcRenderer.invoke(IPC.codexLimits),

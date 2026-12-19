@@ -56,6 +56,7 @@ interface VesperState {
   openFolder(): Promise<void>
   selectProject(project: ProjectInfo): Promise<void>
   refreshSessions(): Promise<void>
+  deleteSessions(ids: string[]): Promise<void>
   startSession(resumeId?: string): Promise<void>
   send(text: string): Promise<void>
   stop(): Promise<void>
@@ -208,6 +209,20 @@ export const useVesper = create<VesperState>((set, get) => ({
     await get().refreshSessions()
   },
 
+  deleteSessions: async (ids) => {
+    const project = get().project
+    if (!project || ids.length === 0) return
+    try {
+      const n = await window.vesper.agent.deleteSessions(project.path, ids)
+      if (n === 0) return
+      // The open chat was deleted: start over with an empty one.
+      const open = get().resumedId ?? get().meta?.sessionId ?? null
+      if (open && ids.includes(open)) await get().startSession()
+    } catch (e) {
+      set({ error: message(e) })
+    }
+    await get().refreshSessions()
+  },
   refreshSessions: async () => {
     const project = get().project
     if (!project) return

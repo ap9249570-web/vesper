@@ -227,6 +227,20 @@ export class ClaudeCodeProvider implements AgentProvider {
     }))
   }
 
+  async deleteSessions(cwd: string, ids: string[]): Promise<number> {
+    const sdk = await loadSdk()
+    let n = 0
+    for (const id of ids) {
+      try {
+        await sdk.deleteSession(id, { dir: cwd })
+        n++
+      } catch {
+        // Already gone or in use: the list is re-read afterwards, so the user sees what is left.
+      }
+    }
+    return n
+  }
+
   async inspect(cwd: string, env: Record<string, string | undefined>): Promise<AgentInspection> {
     const sdk = await loadSdk()
     // Start the agent without a prompt: initialization lists what it loaded, and no model call is made.
