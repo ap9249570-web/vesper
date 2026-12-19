@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import type { AgentEvent, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
 import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
 import { useWorkspace } from './workspace'
 
-type View = 'chat' | 'diagnostics' | 'settings'
+type View = 'chat' | 'plugins' | 'skills' | 'diagnostics' | 'settings'
 type RunState = 'idle' | 'running' | 'stopped' | 'closed'
 
 interface SessionMeta {
@@ -26,8 +26,14 @@ interface VesperState {
   runState: RunState
   items: TimelineItem[]
   error: string | null
+  sidebarCollapsed: boolean
+  inspection: { cwd: string; data: AgentInspection | null; error: string | null; loading: boolean } | null
+  draft: string
 
   setView(view: View): void
+  toggleSidebar(): void
+  setDraft(text: string): void
+  inspect(force?: boolean): Promise<void>
   loadProjects(): Promise<void>
   openFolder(): Promise<void>
   selectProject(project: ProjectInfo): Promise<void>
@@ -53,8 +59,34 @@ export const useVesper = create<VesperState>((set, get) => ({
   runState: 'idle',
   items: [],
   error: null,
+  sidebarCollapsed: localStorage.getItem('vesper.sidebarCollapsed') === '1',
+  inspection: null,
+  draft: '',
 
-  setView: (view) => set({ view }),
+  setView: (view) => {
+    set({ view })
+    if (view === 'plugins' || view === 'skills') void get().inspect()
+  },
+  toggleSidebar: () => {
+    const next = !get().sidebarCollapsed
+    localStorage.setItem('vesper.sidebarCollapsed', next ? '1' : '0')
+    set({ sidebarCollapsed: next })
+  },
+  setDraft: (draft) => set({ draft }),
+  inspect: async (force = false) => {
+    const project = get().project
+    if (!project) return
+    const cur = get().inspection
+    if (!force && cur && cur.cwd === project.path && (cur.data || cur.loading)) return
+    set({ inspection: { cwd: project.path, data: null, error: null, loading: true } })
+    try {
+      const data = await window.vesper.agent.inspect(project.path)
+      set({ inspection: { cwd: project.path, data, error: null, loading: false } })
+      if (data.account) set({ account: data.account })
+    } catch (e) {
+      set({ inspection: { cwd: project.path, data: null, error: message(e), loading: false } })
+    }
+  },
 
   loadProjects: async () => {
     set({ projects: await window.vesper.projects.recent() })
@@ -68,7 +100,7 @@ export const useVesper = create<VesperState>((set, get) => ({
   selectProject: async (project) => {
     const prev = get().sessionKey
     if (prev) void window.vesper.agent.close(prev)
-    set({ project, sessionKey: null, resumedId: null, items: [], meta: null, runState: 'idle', error: null, view: 'chat' })
+    set({ project, sessionKey: null, resumedId: null, items: [], meta: null, runState: 'idle', error: null, view: 'chat', inspection: null })
     await get().loadProjects()
     void useWorkspace.getState().setRoot(project.path)
     await get().refreshSessions()

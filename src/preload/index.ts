@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type ProjectInfo, type SettingsInfo } from '@shared/ipc'
 import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
-import type { AgentEvent, AgentEventEnvelope, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
+import type { AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
@@ -21,6 +21,7 @@ const api = {
   },
   agent: {
     listSessions: (cwd: string): Promise<SessionSummary[]> => ipcRenderer.invoke(IPC.agentListSessions, cwd),
+    inspect: (cwd: string): Promise<AgentInspection> => ipcRenderer.invoke(IPC.agentInspect, cwd),
     start: (req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> =>
       ipcRenderer.invoke(IPC.agentStart, req),
     send: (key: string, text: string): Promise<void> => ipcRenderer.invoke(IPC.agentSend, key, text),

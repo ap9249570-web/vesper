@@ -46,6 +46,7 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals }:
   ipcMain.handle(IPC.projectsRemove, (_e, path: unknown) => projects.remove(z.string().parse(path)))
 
   ipcMain.handle(IPC.agentListSessions, (_e, cwd: unknown) => provider.listSessions(assertKnownProject(z.string().parse(cwd))))
+  ipcMain.handle(IPC.agentInspect, (_e, cwd: unknown) => runtime.inspect(assertKnownProject(z.string().parse(cwd))))
   ipcMain.handle(IPC.agentStart, (e, req: unknown) => {
     const parsed = StartReq.parse(req)
     const cwd = assertKnownProject(parsed.cwd)

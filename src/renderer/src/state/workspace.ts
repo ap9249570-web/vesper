@@ -19,6 +19,7 @@ interface WorkspaceState {
   active: CenterTab
   git: GitStatus | null
   terminalOpen: boolean
+  treeOpen: boolean
   error: string | null
 
   setRoot(root: string | null): Promise<void>
@@ -31,6 +32,7 @@ interface WorkspaceState {
   refreshGit(): Promise<void>
   onFsChanged(paths: string[]): Promise<void>
   toggleTerminal(): void
+  toggleTree(): void
 }
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
@@ -43,6 +45,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   active: { kind: 'chat' },
   git: null,
   terminalOpen: false,
+  treeOpen: false,
   error: null,
 
   setRoot: async (root) => {
@@ -155,5 +158,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     await get().refreshGit()
   },
 
-  toggleTerminal: () => set({ terminalOpen: !get().terminalOpen })
+  toggleTerminal: () => set({ terminalOpen: !get().terminalOpen }),
+  toggleTree: () => set({ treeOpen: !get().treeOpen })
 }))

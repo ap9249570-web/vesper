@@ -1,4 +1,4 @@
-import type { AgentEvent, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
 
 export interface ProviderSessionOptions {
   cwd: string
@@ -22,4 +22,6 @@ export interface AgentProvider {
   listSessions(cwd: string): Promise<SessionSummary[]>
   /** Replays a stored transcript as the same events a live session emits. */
   loadHistory(cwd: string, sessionId: string): Promise<AgentEvent[]>
+  /** Commands, skills, agents and plugins the agent would load in this folder. */
+  inspect(cwd: string, env: Record<string, string | undefined>): Promise<AgentInspection>
 }

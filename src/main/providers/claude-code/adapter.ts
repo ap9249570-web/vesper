@@ -9,7 +9,7 @@ import type {
   Query,
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentEvent, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
 import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../types'
 import { InputQueue } from './input-queue'
 import { mapStoredMessage, StreamMapper } from './mapper'
@@ -39,6 +39,12 @@ function packagedBinaryPath(): string | undefined {
     file
   )
   return existsSync(candidate) ? candidate : undefined
+}
+
+function accountLabel(a: { apiKeySource?: string; subscriptionType?: string; email?: string }): string {
+  return a.apiKeySource
+    ? `API-ключ (${a.apiKeySource})`
+    : [a.subscriptionType && `Claude ${a.subscriptionType}`, a.email].filter(Boolean).join(' · ')
 }
 
 interface PendingPermission {
@@ -118,9 +124,7 @@ class ClaudeCodeSession implements AgentSession {
   private loadAccount(q: Query): void {
     q.accountInfo()
       .then((a) => {
-        const label = a.apiKeySource
-          ? `API-ключ (${a.apiKeySource})`
-          : [a.subscriptionType && `Claude ${a.subscriptionType}`, a.email].filter(Boolean).join(' · ')
+        const label = accountLabel(a)
         if (label) this.emit({ type: 'account', label })
       })
       .catch(() => {
@@ -193,6 +197,32 @@ export class ClaudeCodeProvider implements AgentProvider {
       lastModified: s.lastModified,
       gitBranch: s.gitBranch ?? null
     }))
+  }
+
+  async inspect(cwd: string, env: Record<string, string | undefined>): Promise<AgentInspection> {
+    const sdk = await loadSdk()
+    // Start the agent without a prompt: initialization lists what it loaded, and no model call is made.
+    const input = new InputQueue<SDKUserMessage>()
+    const q = sdk.query({ prompt: input, options: { cwd, env, pathToClaudeCodeExecutable: packagedBinaryPath() } })
+    try {
+      const [init, settings] = await Promise.all([
+        q.initializationResult(),
+        sdk.resolveSettings({ cwd }).catch(() => null)
+      ])
+      const enabled = settings?.effective.enabledPlugins ?? {}
+      return {
+        commands: init.commands
+          .filter((c) => !c.builtin)
+          .map((c) => ({ name: c.name, description: c.description, argumentHint: c.argumentHint })),
+        agents: init.agents.map((a) => ({ name: a.name, description: a.description })),
+        plugins: Object.entries(enabled).map(([id, v]) => ({ id, enabled: v !== false })),
+        models: init.models.map((m) => ({ value: m.value, displayName: m.displayName, description: m.description })),
+        account: accountLabel(init.account) || null
+      }
+    } finally {
+      input.close()
+      q.close()
+    }
   }
 
   async loadHistory(cwd: string, sessionId: string): Promise<AgentEvent[]> {

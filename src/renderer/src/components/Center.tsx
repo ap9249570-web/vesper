@@ -1,3 +1,4 @@
+import { FolderTree, TerminalSquare } from 'lucide-react'
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { useVesper } from '../state/store'
 import { useWorkspace } from '../state/workspace'
@@ -44,26 +45,38 @@ function Tabs(): React.JSX.Element {
 
 export function Center(): React.JSX.Element {
   const project = useVesper((s) => s.project)
-  const { active, terminalOpen, toggleTerminal } = useWorkspace()
-  const outer = useDefaultLayout({ id: 'vesper-outer', storage: localStorage, onlySaveAfterUserInteractions: true })
+  const { active, terminalOpen, toggleTerminal, treeOpen, toggleTree } = useWorkspace()
+  const meta = useVesper((s) => s.meta)
+  const account = useVesper((s) => s.account)
+  const outer = useDefaultLayout({ id: 'vesper-outer', storage: localStorage, onlySaveAfterUserInteractions: true, panelIds: treeOpen ? ['tree', 'center'] : ['center'] })
   const inner = useDefaultLayout({ id: 'vesper-inner', storage: localStorage, onlySaveAfterUserInteractions: true, panelIds: terminalOpen ? ['main', 'term'] : ['main'] })
 
   if (!project) return <Chat />
 
   return (
     <Group orientation="horizontal" id="outer" defaultLayout={outer.defaultLayout} onLayoutChanged={outer.onLayoutChanged}>
-      <Panel id="tree" defaultSize="22" minSize={160} collapsible>
-        <FileTree />
-      </Panel>
-      <Separator className="sep sep-v" />
+      {treeOpen && (
+        <>
+          <Panel id="tree" defaultSize="22" minSize={180}>
+            <FileTree />
+          </Panel>
+          <Separator className="sep sep-v" />
+        </>
+      )}
       <Panel id="center" minSize={320}>
         <Group orientation="vertical" id="inner" defaultLayout={inner.defaultLayout} onLayoutChanged={inner.onLayoutChanged}>
           <Panel id="main" minSize={160}>
             <div className="center">
               <div className="center-bar">
                 <Tabs />
-                <button className={`link-btn term-toggle ${terminalOpen ? 'on' : ''}`} onClick={toggleTerminal} title="Терминал (Ctrl+`)" data-testid="toggle-terminal">
-                  Терминал
+                <span className="center-meta muted small" data-testid="session-meta">
+                  {[meta?.model, account].filter(Boolean).join(' · ')}
+                </span>
+                <button className={`tool-toggle ${treeOpen ? 'on' : ''}`} onClick={toggleTree} title="Файлы проекта (Ctrl+B)" data-testid="toggle-tree">
+                  <FolderTree size={15} /> Файлы
+                </button>
+                <button className={`tool-toggle ${terminalOpen ? 'on' : ''}`} onClick={toggleTerminal} title="Терминал (Ctrl+`)" data-testid="toggle-terminal">
+                  <TerminalSquare size={15} /> Терминал
                 </button>
               </div>
               <div className="center-body">

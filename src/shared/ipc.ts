@@ -10,6 +10,7 @@ export const IPC = {
   agentPermission: 'agent:permission',
   agentClose: 'agent:close',
   agentListSessions: 'agent:list-sessions',
+  agentInspect: 'agent:inspect',
   agentEvent: 'agent:event',
   settingsGet: 'settings:get',
   settingsSetApiKey: 'settings:set-api-key',

@@ -7,6 +7,7 @@ import { Secrets } from './security/secrets'
 import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
 import { Projects } from './workspace/projects'
+import appIcon from '../../resources/icon.png?asset'
 
 let runtime: AgentRuntime | null = null
 const terminals = new Terminals()
@@ -23,6 +24,7 @@ function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: '#0a0a0c',
     title: 'Vesper',
+    icon: appIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

@@ -10,6 +10,7 @@ asar: true
 # node-pty ships N-API prebuilds; rebuilding needs Visual Studio and is not required.
 npmRebuild: false
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]

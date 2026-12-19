@@ -61,3 +61,12 @@ export interface SessionSummary {
   lastModified: number
   gitBranch: string | null
 }
+
+/** What Claude Code will load in a project, read from the real agent without sending a prompt. */
+export interface AgentInspection {
+  commands: Array<{ name: string; description: string; argumentHint: string }>
+  agents: Array<{ name: string; description: string }>
+  plugins: Array<{ id: string; enabled: boolean }>
+  models: Array<{ value: string; displayName: string; description: string }>
+  account: string | null
+}

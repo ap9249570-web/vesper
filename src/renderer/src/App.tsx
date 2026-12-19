@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import './editor/monaco'
+import { PluginsPage, SkillsPage } from './components/AgentPages'
 import { Center } from './components/Center'
 import { Diagnostics } from './components/Diagnostics'
 import { Settings } from './components/Settings'
@@ -9,8 +10,6 @@ import { useWorkspace } from './state/workspace'
 
 export function App(): React.JSX.Element {
   const view = useVesper((s) => s.view)
-  const account = useVesper((s) => s.account)
-  const meta = useVesper((s) => s.meta)
 
   useEffect(() => {
     void useVesper.getState().loadProjects()
@@ -19,10 +18,13 @@ export function App(): React.JSX.Element {
       if (root === useWorkspace.getState().root) void useWorkspace.getState().onFsChanged(paths)
     })
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey && e.key === '`') {
-        e.preventDefault()
-        useWorkspace.getState().toggleTerminal()
-      }
+      if (!e.ctrlKey) return
+      const k = e.key.toLowerCase()
+      if (e.key === '`') useWorkspace.getState().toggleTerminal()
+      else if (k === 'b') useWorkspace.getState().toggleTree()
+      else if (k === 'n' && useVesper.getState().project) void useVesper.getState().startSession()
+      else return
+      e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -34,31 +36,27 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="app">
-      <header className="titlebar">
-        <span className="brand">
-          <span className="brand-mark" aria-hidden />
-          Vesper
-        </span>
-        <span className="titlebar-meta" data-testid="session-meta">
-          {[meta?.model, account, meta?.agentVersion && `Claude Code ${meta.agentVersion}`].filter(Boolean).join(' · ')}
-        </span>
-      </header>
-      <div className="workspace">
-        <Sidebar />
-        <main className="content">
-          {view === 'chat' && <Center />}
-          {view === 'diagnostics' && (
-            <div className="scroll-pad">
-              <Diagnostics />
-            </div>
-          )}
-          {view === 'settings' && (
-            <div className="scroll-pad">
-              <Settings />
-            </div>
-          )}
-        </main>
+      <div className="backdrop" aria-hidden>
+        <div className="aurora a1" />
+        <div className="aurora a2" />
+        <div className="pattern" />
       </div>
+      <Sidebar />
+      <main className="content" key={view}>
+        {view === 'chat' && <Center />}
+        {view === 'plugins' && <PluginsPage />}
+        {view === 'skills' && <SkillsPage />}
+        {view === 'diagnostics' && (
+          <div className="scroll-pad">
+            <Diagnostics />
+          </div>
+        )}
+        {view === 'settings' && (
+          <div className="scroll-pad">
+            <Settings />
+          </div>
+        )}
+      </main>
     </div>
   )
 }

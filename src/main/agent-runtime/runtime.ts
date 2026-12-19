@@ -35,6 +35,10 @@ export class AgentRuntime {
     return { sessionKey, history }
   }
 
+  inspect(cwd: string) {
+    return this.provider.inspect(cwd, this.env())
+  }
+
   private get(sessionKey: string): AgentSession {
     const live = this.sessions.get(sessionKey)
     if (!live) throw new Error('Сессия не найдена или уже закрыта')

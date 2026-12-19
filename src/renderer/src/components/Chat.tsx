@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Square } from 'lucide-react'
 import { useVesper } from '../state/store'
 import { summarizeTool, type TimelineItem } from '../state/timeline'
+import { VesperMark } from './VesperMark'
 
 export function Chat(): React.JSX.Element {
   const { project, items, runState, error, sessionKey } = useVesper()
@@ -12,9 +14,13 @@ export function Chat(): React.JSX.Element {
 
   if (!project) {
     return (
-      <div className="empty">
-        <h1>Открой проект</h1>
-        <p className="muted">Выбери папку с кодом слева. Claude Code будет работать только в ней.</p>
+      <div className="hero">
+        <VesperMark className="hero-mark" />
+        <h1>Добро пожаловать в Vesper</h1>
+        <p className="muted">Открой папку с кодом: Claude Code будет работать только в ней.</p>
+        <button className="btn btn-primary" onClick={() => void useVesper.getState().openFolder()}>
+          Открыть папку…
+        </button>
       </div>
     )
   }
@@ -22,14 +28,7 @@ export function Chat(): React.JSX.Element {
   return (
     <div className="chat">
       <div className="timeline" data-testid="timeline">
-        {items.length === 0 && (
-          <div className="empty small-empty">
-            <p className="muted">
-              {sessionKey ? 'Сессия готова.' : 'Новая сессия начнётся с первого сообщения.'} Проект:{' '}
-              <span className="mono">{project.path}</span>
-            </p>
-          </div>
-        )}
+        {items.length === 0 && <Welcome project={project.name} resumed={Boolean(sessionKey)} />}
         {items.map((it) => (
           <Item key={it.key} item={it} />
         ))}
@@ -42,12 +41,42 @@ export function Chat(): React.JSX.Element {
   )
 }
 
+const SUGGESTIONS = [
+  'Объясни структуру этого проекта',
+  'Найди и почини падающие тесты',
+  'Сделай ревью незакоммиченных изменений',
+  'Напиши README для проекта'
+]
+
+function Welcome({ project, resumed }: { project: string; resumed: boolean }): React.JSX.Element {
+  const setDraft = useVesper((s) => s.setDraft)
+  return (
+    <div className="welcome">
+      <VesperMark className="hero-mark small" />
+      <h1>Чем займёмся в {project}?</h1>
+      <p className="muted">{resumed ? 'Сессия готова, продолжай.' : 'Опиши задачу. Claude Code прочитает код, выполнит команды и покажет каждое действие.'}</p>
+      <div className="suggestions">
+        {SUGGESTIONS.map((t, i) => (
+          <button key={t} className="suggestion" style={{ animationDelay: `${80 + i * 40}ms` }} onClick={() => setDraft(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Item({ item }: { item: TimelineItem }): React.JSX.Element {
   switch (item.kind) {
     case 'user':
       return <div className="msg msg-user">{item.text}</div>
     case 'text':
-      return <div className="msg msg-agent">{item.text}</div>
+      return (
+        <div className="msg msg-agent">
+          <span className="agent-dot" aria-hidden />
+          <div className="msg-agent-text">{item.text}</div>
+        </div>
+      )
     case 'tool':
       return <ToolCard item={item} />
     case 'permission':
@@ -126,10 +155,22 @@ function PermissionCard({ item }: { item: Extract<TimelineItem, { kind: 'permiss
 }
 
 function Composer(): React.JSX.Element {
-  const [text, setText] = useState('')
+  const text = useVesper((s) => s.draft)
+  const setText = useVesper((s) => s.setDraft)
   const runState = useVesper((s) => s.runState)
   const { send, stop } = useVesper.getState()
   const running = runState === 'running'
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    ref.current?.focus()
+    // Grow with content up to a limit.
+    const el = ref.current
+    if (el) {
+      el.style.height = 'auto'
+      el.style.height = `${Math.min(el.scrollHeight, 240)}px`
+    }
+  }, [text])
 
   const submit = (): void => {
     const t = text.trim()
@@ -140,9 +181,11 @@ function Composer(): React.JSX.Element {
 
   return (
     <div className="composer">
+      <div className="composer-box">
       <textarea
+        ref={ref}
         value={text}
-        placeholder="Опиши задачу для Claude Code…  (Enter — отправить, Shift+Enter — новая строка)"
+        placeholder="Опиши задачу для Claude Code…"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
@@ -152,18 +195,20 @@ function Composer(): React.JSX.Element {
             void stop()
           }
         }}
-        rows={3}
+        rows={1}
         data-testid="composer"
       />
       {running ? (
-        <button className="btn btn-danger" onClick={() => void stop()} data-testid="stop">
-          Стоп
+        <button className="send-btn stop" onClick={() => void stop()} data-testid="stop" title="Остановить (Esc)">
+          <Square size={14} fill="currentColor" />
         </button>
       ) : (
-        <button className="btn" onClick={submit} disabled={!text.trim()} data-testid="send">
-          Отправить
+        <button className="send-btn" onClick={submit} disabled={!text.trim()} data-testid="send" title="Отправить (Enter)">
+          <ArrowUp size={18} />
         </button>
       )}
+      </div>
+      <div className="composer-hint">Enter — отправить · Shift+Enter — новая строка · Esc — остановить</div>
     </div>
   )
 }
