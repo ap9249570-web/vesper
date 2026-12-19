@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type ProjectInfo, type SettingsInfo } from '@shared/ipc'
 import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
+import type { PluginsState } from '@shared/plugins'
 import type { AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -54,6 +55,14 @@ const api = {
     kill: (id: string): Promise<void> => ipcRenderer.invoke(IPC.termKill, id),
     onData: (listener: (m: { id: string; data: string }) => void): (() => void) => subscribe(IPC.termData, listener),
     onExit: (listener: (m: { id: string; exitCode: number }) => void): (() => void) => subscribe(IPC.termExit, listener)
+  },
+  plugins: {
+    state: (): Promise<PluginsState> => ipcRenderer.invoke(IPC.pluginsState),
+    install: (id: string, source: string | null): Promise<boolean> => ipcRenderer.invoke(IPC.pluginsInstall, id, source),
+    uninstall: (id: string, scope: string): Promise<boolean> => ipcRenderer.invoke(IPC.pluginsUninstall, id, scope),
+    setEnabled: (id: string, enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.pluginsSetEnabled, id, enabled),
+    addMarketplace: (source: string): Promise<boolean> => ipcRenderer.invoke(IPC.marketplaceAdd, source),
+    removeMarketplace: (name: string): Promise<void> => ipcRenderer.invoke(IPC.marketplaceRemove, name)
   },
   settings: {
     get: (): Promise<SettingsInfo> => ipcRenderer.invoke(IPC.settingsGet),

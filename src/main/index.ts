@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { AgentRuntime } from './agent-runtime/runtime'
 import { registerIpc } from './ipc/register'
-import { ClaudeCodeProvider } from './providers/claude-code/adapter'
+import { ClaudeCodeProvider, claudeBinaryPath } from './providers/claude-code/adapter'
+import { makeRunner, PluginManager } from './plugins/cli'
 import { Secrets } from './security/secrets'
 import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
@@ -59,14 +60,16 @@ app.whenReady().then(() => {
   const secrets = new Secrets(store)
   const projects = new Projects(store)
   const provider = new ClaudeCodeProvider()
-  runtime = new AgentRuntime(provider, () => {
+  const agentEnv = (): NodeJS.ProcessEnv => {
     // A saved API key wins over the Claude Code login; without one the SDK uses the user's own /login.
     const apiKey = secrets.getApiKey()
     return apiKey ? { ...process.env, ANTHROPIC_API_KEY: apiKey } : { ...process.env }
-  })
+  }
+  runtime = new AgentRuntime(provider, agentEnv)
+  const plugins = new PluginManager(makeRunner(claudeBinaryPath, agentEnv))
   // E2E tests open a fixture folder without the native dialog.
   if (process.env.VESPER_E2E_PROJECT) projects.touch(process.env.VESPER_E2E_PROJECT)
-  registerIpc({ runtime, provider, projects, secrets, terminals })
+  registerIpc({ runtime, provider, projects, secrets, terminals, plugins })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

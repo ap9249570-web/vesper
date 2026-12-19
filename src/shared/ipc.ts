@@ -27,7 +27,13 @@ export const IPC = {
   termResize: 'terminal:resize',
   termKill: 'terminal:kill',
   termData: 'terminal:data',
-  termExit: 'terminal:exit'
+  termExit: 'terminal:exit',
+  pluginsState: 'plugins:state',
+  pluginsInstall: 'plugins:install',
+  pluginsUninstall: 'plugins:uninstall',
+  pluginsSetEnabled: 'plugins:set-enabled',
+  marketplaceAdd: 'plugins:marketplace-add',
+  marketplaceRemove: 'plugins:marketplace-remove'
 } as const
 
 export interface ProjectInfo {

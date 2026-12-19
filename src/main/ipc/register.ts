@@ -9,6 +9,8 @@ import type { Terminals } from '../terminal/terminals'
 import { listDir, readProjectFile, watchProject, writeProjectFile } from '../workspace/files'
 import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
+import type { PluginManager } from '../plugins/cli'
+import { MarketplaceNameSchema, MarketplaceSourceSchema, PluginIdSchema } from '@shared/plugins'
 
 const Key = z.string().uuid()
 const Text = z.string().min(1).max(200_000)
@@ -21,11 +23,12 @@ interface Deps {
   projects: Projects
   secrets: Secrets
   terminals: Terminals
+  plugins: PluginManager
 }
 
 const Rel = z.string().max(4096)
 
-export function registerIpc({ runtime, provider, projects, secrets, terminals }: Deps): void {
+export function registerIpc({ runtime, provider, projects, secrets, terminals, plugins }: Deps): void {
   /** The agent may only run in folders the user picked through the dialog (kept in recent projects). */
   const assertKnownProject = (cwd: string): string => {
     const match = projects.recent().find((p) => p.path === cwd)
@@ -111,6 +114,37 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals }:
     terminals.resize(Key.parse(id), z.number().int().parse(cols), z.number().int().parse(rows))
   )
   ipcMain.handle(IPC.termKill, (_e, id: unknown) => terminals.kill(Key.parse(id)))
+
+  // Plugins go through Claude Code's own plugin manager. Installing runs third-party code later, so main asks first.
+  const confirm = async (sender: Electron.WebContents, message: string, detail: string, ok: string): Promise<boolean> => {
+    const win = BrowserWindow.fromWebContents(sender)
+    const opts = { type: 'question' as const, buttons: [ok, 'Отмена'], defaultId: 0, cancelId: 1, message, detail }
+    const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+    return res.response === 0
+  }
+  ipcMain.handle(IPC.pluginsState, () => plugins.state())
+  ipcMain.handle(IPC.pluginsInstall, async (e, id: unknown, source: unknown) => {
+    const pid = PluginIdSchema.parse(id)
+    const src = z.string().max(500).nullable().parse(source ?? null)
+    const detail = `Плагин добавит агенту скиллы, команды, хуки или MCP-серверы и будет работать с твоими правами.${src ? `\nИсточник: ${src}` : ''}\nСтавь только плагины, которым доверяешь.`
+    if (!(await confirm(e.sender, `Установить плагин ${pid}?`, detail, 'Установить'))) return false
+    await plugins.install(pid)
+    return true
+  })
+  ipcMain.handle(IPC.pluginsUninstall, async (e, id: unknown, scope: unknown) => {
+    const pid = PluginIdSchema.parse(id)
+    if (!(await confirm(e.sender, `Удалить плагин ${pid}?`, 'Его данные тоже будут удалены.', 'Удалить'))) return false
+    await plugins.uninstall(pid, z.string().max(20).parse(scope))
+    return true
+  })
+  ipcMain.handle(IPC.pluginsSetEnabled, (_e, id: unknown, enabled: unknown) => plugins.setEnabled(PluginIdSchema.parse(id), z.boolean().parse(enabled)))
+  ipcMain.handle(IPC.marketplaceAdd, async (e, source: unknown) => {
+    const src = MarketplaceSourceSchema.parse(source)
+    if (!(await confirm(e.sender, 'Добавить маркетплейс плагинов?', `Источник: ${src}\nИз него можно будет ставить плагины. Добавляй только источники, которым доверяешь.`, 'Добавить'))) return false
+    await plugins.addMarketplace(src)
+    return true
+  })
+  ipcMain.handle(IPC.marketplaceRemove, (_e, name: unknown) => plugins.removeMarketplace(MarketplaceNameSchema.parse(name)))
 
   ipcMain.handle(IPC.settingsGet, (): SettingsInfo => ({
     hasApiKey: secrets.hasApiKey(),

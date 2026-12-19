@@ -27,6 +27,16 @@ function loadSdk(): Promise<Sdk> {
  * In a packaged app the SDK's native binary is unpacked next to app.asar (see electron-builder.yml),
  * because a binary inside the asar archive cannot be spawned. In dev the SDK finds it itself.
  */
+/** The Claude Code binary that ships with the SDK, for running its CLI (plugins). Same version as the agent. */
+export function claudeBinaryPath(): string {
+  const packaged = packagedBinaryPath()
+  if (packaged) return packaged
+  const file = process.platform === 'win32' ? 'claude.exe' : 'claude'
+  const candidate = join(app.getAppPath(), 'node_modules', '@anthropic-ai', `claude-agent-sdk-${process.platform}-${process.arch}`, file)
+  if (!existsSync(candidate)) throw new Error('Не найден исполняемый файл Claude Code из SDK. Переустанови зависимости (npm ci).')
+  return candidate
+}
+
 function packagedBinaryPath(): string | undefined {
   if (!app.isPackaged) return undefined
   const file = process.platform === 'win32' ? 'claude.exe' : 'claude'

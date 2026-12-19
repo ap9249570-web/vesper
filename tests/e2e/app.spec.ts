@@ -52,6 +52,19 @@ test('Ctrl+K palette jumps to a section', async () => {
   await app.close()
 })
 
+test('plugins page reads the real plugin state from Claude Code', async () => {
+  test.setTimeout(150_000)
+  const app = await launch()
+  const page = await app.firstWindow()
+  await page.getByTestId('nav-plugins').click()
+  // Either the list of installed plugins or the empty hint, from the real CLI. Never an error.
+  await expect(page.getByTestId('installed-plugin').or(page.getByText('Плагинов пока нет')).first()).toBeVisible({ timeout: 120_000 })
+  await expect(page.locator('.error-banner')).toHaveCount(0)
+  await page.getByTestId('plugins-tab-catalog').click()
+  await expect(page.getByTestId('catalog-search')).toBeVisible()
+  await app.close()
+})
+
 test('workspace: file tree, editor, live changes, git diff and terminal', async () => {
   const { execFileSync } = await import('node:child_process')
   const { writeFileSync } = await import('node:fs')

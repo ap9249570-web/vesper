@@ -1,4 +1,4 @@
-import { RefreshCw, Puzzle, Sparkles, Bot } from 'lucide-react'
+import { RefreshCw, Sparkles, Bot } from 'lucide-react'
 import { useEffect } from 'react'
 import { useVesper } from '../state/store'
 
@@ -11,7 +11,7 @@ function useInspection(): ReturnType<typeof useVesper.getState>['inspection'] {
   return inspection
 }
 
-function Header({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }): React.JSX.Element {
+export function Header({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }): React.JSX.Element {
   const loading = useVesper((s) => s.inspection?.loading)
   return (
     <div className="page-head">
@@ -36,33 +36,7 @@ function State(): React.JSX.Element | null {
   return null
 }
 
-export function PluginsPage(): React.JSX.Element {
-  const inspection = useInspection()
-  const plugins = inspection?.data?.plugins ?? []
-  return (
-    <section className="page">
-      <Header
-        icon={<Puzzle size={20} />}
-        title="Плагины"
-        text="Плагины Claude Code, включённые в твоих настройках для этого проекта. Устанавливать и отключать их можно командой /plugin в Claude Code."
-      />
-      <State />
-      {inspection?.data && plugins.length === 0 && <p className="muted">Плагины Claude Code не включены.</p>}
-      <div className="card-grid">
-        {plugins.map((p, i) => {
-          const [name, market] = p.id.split('@')
-          return (
-            <div key={p.id} className="card" style={{ animationDelay: `${i * 30}ms` }}>
-              <div className="card-title">{name}</div>
-              {market && <div className="muted small mono">{market}</div>}
-              <span className={`pill ${p.enabled ? 'pill-on' : ''}`}>{p.enabled ? 'включён' : 'выключен'}</span>
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
+export { PluginsPage } from './PluginsPage'
 
 export function SkillsPage(): React.JSX.Element {
   const inspection = useInspection()
