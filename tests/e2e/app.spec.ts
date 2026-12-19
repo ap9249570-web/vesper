@@ -47,3 +47,32 @@ test('real agent round trip (VESPER_E2E_AGENT=1)', async () => {
   console.log('timeline:', await page.getByTestId('timeline').innerText())
   await app.close()
 })
+
+// Real agent edits files through the permission flow: opt-in, uses quota.
+test('real agent writes files after the user allows it (VESPER_E2E_AGENT=1)', async () => {
+  test.skip(!process.env.VESPER_E2E_AGENT, 'set VESPER_E2E_AGENT=1 to run against the real agent')
+  test.setTimeout(240_000)
+  const { existsSync, readFileSync } = await import('node:fs')
+  const project = mkdtempSync(join(tmpdir(), 'vesper-agent-'))
+  const app = await launch({ VESPER_E2E_PROJECT: project })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-item').first().click()
+  await page
+    .getByTestId('composer')
+    .fill('Create two files in the current directory: a.txt containing exactly "alpha" and b.txt containing exactly "beta". Use the Write tool. Then stop.')
+  await page.getByTestId('send').click()
+
+  // Approve every permission request the agent makes until the turn finishes.
+  const deadline = Date.now() + 200_000
+  while (Date.now() < deadline) {
+    if (await page.getByTestId('result').count()) break
+    const allow = page.locator('[data-testid="permission"] button', { hasText: /^Разрешить$/ }).first()
+    if (await allow.isVisible().catch(() => false)) await allow.click()
+    await page.waitForTimeout(500)
+  }
+  console.log('timeline:', await page.getByTestId('timeline').innerText())
+  await expect(page.getByTestId('result')).toBeVisible()
+  expect(existsSync(join(project, 'a.txt')) && readFileSync(join(project, 'a.txt'), 'utf8').trim()).toBe('alpha')
+  expect(existsSync(join(project, 'b.txt')) && readFileSync(join(project, 'b.txt'), 'utf8').trim()).toBe('beta')
+  await app.close()
+})
