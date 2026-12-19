@@ -4,6 +4,7 @@ import { useVesper } from '../state/store'
 import { summarizeTool, type TimelineItem } from '../state/timeline'
 import { VesperMark } from './VesperMark'
 import { Markdown } from './Markdown'
+import { UsageChip } from './UsageChip'
 import { EffortSlider, ModelPicker } from './ModelControls'
 
 export function Chat(): React.JSX.Element {
@@ -212,6 +213,7 @@ function Composer(): React.JSX.Element {
         <ModelPicker />
         <EffortSlider />
         <span className="composer-spacer" />
+        <UsageChip />
       {running ? (
         <button className="send-btn stop" onClick={() => void stop()} data-testid="stop" title="Остановить (Esc)">
           <Square size={14} fill="currentColor" />

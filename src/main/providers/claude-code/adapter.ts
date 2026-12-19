@@ -9,10 +9,11 @@ import type {
   Query,
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentConfig, AgentEvent, AgentInspection, PermissionDecision, SessionSummary } from '@shared/agent'
+import type { AgentConfig, AgentEvent, AgentInspection, PermissionDecision, SessionSummary, UsageLimits } from '@shared/agent'
 import type { McpServerInfo } from '@shared/mcp'
 import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../types'
 import { InputQueue } from './input-queue'
+import { claudeWindows, type ClaudeUsage } from '../limits'
 import { mapStoredMessage, StreamMapper } from './mapper'
 
 type Sdk = typeof import('@anthropic-ai/claude-agent-sdk')
@@ -257,6 +258,31 @@ export class ClaudeCodeProvider implements AgentProvider {
     }
   }
 
+  /**
+   * Reads the plan's usage windows the same way `/usage` does. The SDK marks this call experimental,
+   * so a missing method or a changed answer shows "no data" instead of numbers we made up.
+   */
+  async limits(cwd: string, env: Record<string, string | undefined>): Promise<UsageLimits> {
+    const sdk = await loadSdk()
+    const input = new InputQueue<SDKUserMessage>()
+    const q = sdk.query({ prompt: input, options: { cwd, env, pathToClaudeCodeExecutable: packagedBinaryPath() } })
+    const base = { provider: 'claude-code' as const, fetchedAt: Date.now() }
+    try {
+      await q.initializationResult()
+      const read = (q as unknown as { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?: (o: { skipBehaviors: boolean }) => Promise<ClaudeUsage> })
+        .usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET
+      if (typeof read !== 'function') return { ...base, available: false, windows: [], note: 'Эта версия агента не сообщает лимиты' }
+      const u = await read.call(q, { skipBehaviors: true })
+      if (!u.rate_limits_available || !u.rate_limits) {
+        return { ...base, available: false, windows: [], note: 'Лимиты подписки не применяются (вход по API-ключу)' }
+      }
+      return { ...base, available: true, windows: claudeWindows(u.rate_limits), note: null }
+    } finally {
+      input.close()
+      q.close()
+    }
+  }
+
   /** Starts the agent without a prompt and reads the real connection state of every MCP server it would use. */
   async mcpStatus(cwd: string, env: Record<string, string | undefined>): Promise<McpServerInfo[]> {
     const sdk = await loadSdk()
@@ -294,3 +320,4 @@ export class ClaudeCodeProvider implements AgentProvider {
     return messages.flatMap((m) => mapStoredMessage(m as never))
   }
 }
+

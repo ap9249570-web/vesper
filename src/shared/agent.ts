@@ -52,7 +52,7 @@ export interface AgentEventEnvelope {
 /** Effort names across providers (Claude: low…max; Codex adds minimal, ultra, persistent). */
 export type EffortLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
 export const EFFORT_LEVELS: EffortLevel[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
-export type ProviderId = 'claude-code' | 'codex' | 'ollama'
+export type ProviderId = 'claude-code' | 'codex' | 'ollama' | 'gemini'
 
 /** Model and reasoning effort for a session. Empty means the agent's own default. */
 export interface AgentConfig {
@@ -72,6 +72,13 @@ export interface CodexInfo {
   models: (ModelOption & { isDefault: boolean })[]
   account: string | null
   plan: string | null
+}
+
+/** What Gemini CLI reports: sign-in state and the models it offers once signed in. */
+export interface GeminiInfo {
+  signedIn: boolean
+  models: ModelOption[]
+  current: string | null
 }
 
 export interface OllamaModel {
@@ -119,4 +126,22 @@ export interface AgentInspection {
   plugins: Array<{ id: string; enabled: boolean }>
   models: ModelOption[]
   account: string | null
+}
+
+/** One usage window of a subscription, exactly as the provider reports it. */
+export interface UsageWindow {
+  label: string
+  /** Share of the window already used, 0-100; null when the provider gave no number. */
+  usedPercent: number | null
+  /** When the window resets, ms since epoch; null when unknown. */
+  resetsAt: number | null
+}
+
+export interface UsageLimits {
+  provider: 'claude-code' | 'codex'
+  /** False when plan limits do not apply (API key sign-in), with the reason in note. */
+  available: boolean
+  windows: UsageWindow[]
+  note: string | null
+  fetchedAt: number
 }

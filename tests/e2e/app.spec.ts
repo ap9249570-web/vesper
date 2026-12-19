@@ -107,6 +107,46 @@ test('model picker lists Claude and Codex models from the agents themselves', as
   await app.close()
 })
 
+test('Gemini tab asks for its own sign-in when the CLI has none', async () => {
+  test.setTimeout(150_000)
+  const home = mkdtempSync(join(tmpdir(), 'vesper-home-'))
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  const app = await launch({
+    VESPER_E2E_PROJECT: project,
+    HOME: home,
+    USERPROFILE: home,
+    GEMINI_API_KEY: '',
+    GOOGLE_API_KEY: '',
+    GOOGLE_GENAI_USE_VERTEXAI: ''
+  })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('model-picker').click()
+  await page.getByTestId('provider-tab-gemini').click()
+  await expect(page.getByTestId('gemini-login')).toBeVisible({ timeout: 90_000 })
+  await app.close()
+})
+
+test('effort slider heats up with each level and emits particles', async () => {
+  test.setTimeout(120_000)
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  const app = await launch({ VESPER_E2E_PROJECT: project })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  const slider = page.getByTestId('effort-slider')
+  await expect(slider).toBeVisible({ timeout: 60_000 })
+  await slider.focus()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowLeft')
+  await expect(slider).toHaveAttribute('data-heat', '0')
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight')
+  await expect(slider).toHaveAttribute('data-heat', '4')
+  await expect(page.locator('.effort-fx .fx').first()).toBeAttached({ timeout: 5_000 })
+  await app.close()
+})
+
 test('settings survive a restart: project, model, panels', async () => {
   test.setTimeout(150_000)
   const userData = mkdtempSync(join(tmpdir(), 'vesper-ud-'))

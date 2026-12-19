@@ -1,5 +1,5 @@
 import type { McpServerInfo } from '@shared/mcp'
-import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary, AgentConfig } from '@shared/agent'
+import type { AgentEvent, AgentInspection, PermissionDecision, SessionSummary, AgentConfig, UsageLimits } from '@shared/agent'
 
 export interface ProviderSessionOptions {
   cwd: string
@@ -29,4 +29,5 @@ export interface AgentProvider {
   /** Commands, skills, agents and plugins the agent would load in this folder. */
   inspect(cwd: string, env: Record<string, string | undefined>): Promise<AgentInspection>
   mcpStatus(cwd: string, env: Record<string, string | undefined>): Promise<McpServerInfo[]>
+  limits(cwd: string, env: Record<string, string | undefined>): Promise<UsageLimits>
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Cpu, HardDrive, LogIn, RefreshCw, Sparkle } from 'lucide-react'
+import { Check, ChevronDown, Cpu, Gem, HardDrive, LogIn, RefreshCw, Sparkle } from 'lucide-react'
 import type { EffortLevel, ModelOption, ProviderId } from '@shared/agent'
 import { useVesper } from '../state/store'
 import { OllamaPane } from './OllamaPane'
+import { GeminiPane } from './GeminiPane'
 import { purposeChips } from './model-notes'
 
 const EFFORT_LABEL: Record<EffortLevel, string> = {
@@ -25,6 +26,7 @@ function useCurrentModel(): ModelOption | undefined {
   const model = useVesper((s) => s.model)
   const claude = useVesper((s) => s.inspection?.data?.models)
   const codex = useVesper((s) => s.codex.info?.models)
+  if (provider === 'gemini') return { value: model, displayName: model || 'Gemini', description: '', efforts: [] }
   if (provider === 'ollama') return model ? { value: model, displayName: model, description: '', efforts: [] } : undefined
   if (provider === 'codex') return codex?.find((m) => m.value === model) ?? codex?.find((m) => m.isDefault) ?? codex?.[0]
   return claude?.find((m) => m.value === (model || 'default')) ?? claude?.[0]
@@ -105,7 +107,7 @@ export function ModelPicker(): React.JSX.Element | null {
           setTab(provider)
           setOpen(!open)
         }} title="Модель" data-testid="model-picker">
-        {provider === 'codex' ? <Sparkle size={13} /> : provider === 'ollama' ? <HardDrive size={13} /> : <Cpu size={13} />}
+        {provider === 'codex' ? <Sparkle size={13} /> : provider === 'gemini' ? <Gem size={13} /> : provider === 'ollama' ? <HardDrive size={13} /> : <Cpu size={13} />}
         <span>{current?.displayName ?? 'Модель'}</span>
         <ChevronDown size={13} className={`chev-down ${open ? 'open' : ''}`} />
       </button>
@@ -116,6 +118,7 @@ export function ModelPicker(): React.JSX.Element | null {
               [
                 ['claude-code', 'Anthropic'],
                 ['codex', 'OpenAI'],
+                ['gemini', 'Gemini'],
                 ['ollama', 'Локальные']
               ] as const
             ).map(([id, label]) => (
@@ -124,11 +127,13 @@ export function ModelPicker(): React.JSX.Element | null {
                 {provider === id && <span className="dot" />}
               </button>
             ))}
-            <span className="provider-glider" style={{ transform: `translateX(${(['claude-code', 'codex', 'ollama'] as const).indexOf(tab as 'codex') * 100}%)` }} />
+            <span className="provider-glider" style={{ transform: `translateX(${(['claude-code', 'codex', 'gemini', 'ollama'] as const).indexOf(tab as 'codex') * 100}%)` }} />
           </div>
 
           <div className="provider-pane" key={tab}>
-            {tab === 'ollama' ? (
+            {tab === 'gemini' ? (
+              <GeminiPane active={provider === 'gemini' ? model : null} onPick={(m) => pick(m, 'gemini')} />
+            ) : tab === 'ollama' ? (
               <OllamaPane active={provider === 'ollama' ? model : null} onPick={(name) => pick(name, 'ollama')} />
             ) : tab === 'claude-code' ? (
               <>
@@ -177,51 +182,101 @@ export function ModelPicker(): React.JSX.Element | null {
   )
 }
 
-interface Bubble {
-  id: number
-  x: number
-  size: number
-  delay: number
+// How the ambient effect grows with each step: 0 = calm "Авто", 4 = the top level.
+interface Heat {
+  every: number // ms between spawns
+  count: number // particles per spawn
+  rise: [number, number] // px, min..max
+  life: [number, number] // ms
+  size: [number, number] // px
+  sparks: number // share of particles drawn as hot sparks
+}
+const HEAT: Heat[] = [
+  { every: 1400, count: 1, rise: [14, 22], life: [1800, 2400], size: [2, 4], sparks: 0 },
+  { every: 700, count: 1, rise: [18, 30], life: [1400, 2000], size: [3, 5], sparks: 0 },
+  { every: 380, count: 2, rise: [24, 40], life: [1100, 1600], size: [3, 6], sparks: 0.15 },
+  { every: 200, count: 2, rise: [30, 52], life: [900, 1300], size: [3, 7], sparks: 0.4 },
+  { every: 90, count: 3, rise: [38, 70], life: [700, 1100], size: [3, 8], sparks: 0.7 }
+]
+const rand = (a: number, b: number): number => a + Math.random() * (b - a)
+
+function heatOf(index: number, last: number): number {
+  return last <= 0 ? 0 : Math.round((index / last) * (HEAT.length - 1))
 }
 
-/** Reasoning effort, with the levels the selected model really supports. "Авто" leaves it to the agent. */
+/** Spawns particles straight into the DOM, so the slider never re-renders for them. */
+function spawn(layer: HTMLElement, heat: number, fillPct: number, burst = false): void {
+  const h = HEAT[heat] ?? HEAT[0]!
+  const n = burst ? 10 + heat * 4 : h.count
+  for (let i = 0; i < n && layer.childElementCount < 90; i++) {
+    const p = document.createElement('span')
+    const spark = Math.random() < (burst ? Math.max(0.3, h.sparks) : h.sparks)
+    p.className = spark ? 'fx spark' : 'fx bubble-amb'
+    const size = rand(h.size[0], h.size[1]) * (spark ? 0.7 : 1)
+    // Ambient particles rise from anywhere along the filled part; a burst comes from the thumb.
+    const x = burst ? fillPct : rand(0, Math.max(fillPct, 6))
+    p.style.left = `${x}%`
+    p.style.width = p.style.height = `${size}px`
+    p.style.setProperty('--dx', `${rand(-1, 1) * (burst ? 34 : 10)}px`)
+    p.style.setProperty('--dy', `${-rand(h.rise[0], h.rise[1]) * (burst ? 1.2 : 1)}px`)
+    p.style.setProperty('--hue', `${spark ? rand(10, 50) : rand(180, 320)}`)
+    p.style.animationDuration = `${rand(h.life[0], h.life[1])}ms`
+    p.addEventListener('animationend', () => p.remove(), { once: true })
+    layer.appendChild(p)
+  }
+}
+
 export function EffortSlider(): React.JSX.Element | null {
   const info = useCurrentModel()
   const effort = useVesper((s) => s.effort)
   const setEffort = useVesper((s) => s.setEffort)
   const running = useVesper((s) => s.runState === 'running')
   const trackRef = useRef<HTMLDivElement>(null)
-  const [bubbles, setBubbles] = useState<Bubble[]>([])
-  const seq = useRef(0)
+  const fxRef = useRef<HTMLDivElement>(null)
+  const [pressed, setPressed] = useState(false)
 
-  if (!info || info.efforts.length === 0) return null
-  const stops: (EffortLevel | null)[] = [null, ...(info.efforts as EffortLevel[])]
+  const stops: (EffortLevel | null)[] = info ? [null, ...(info.efforts as EffortLevel[])] : [null]
+  const last = stops.length - 1
   const index = Math.max(0, stops.indexOf(effort))
-  const pct = (index / (stops.length - 1)) * 100
+  const pct = last > 0 ? (index / last) * 100 : 0
+  // A running turn adds one step of heat, so the slider "works" while the model thinks.
+  const heat = Math.min(HEAT.length - 1, heatOf(index, last) + (running ? 1 : 0))
+  const visible = !!info && info.efforts.length > 0
+
+  // Constant ambient emitter; its rate and look follow the current heat.
+  useEffect(() => {
+    const layer = fxRef.current
+    if (!visible || !layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const id = window.setInterval(() => {
+      if (!document.hidden) spawn(layer, heat, pct)
+    }, (HEAT[heat] ?? HEAT[0]!).every)
+    return () => window.clearInterval(id)
+  }, [visible, heat, pct])
+
+  if (!visible) return null
 
   const pick = (i: number): void => {
-    const next = stops[Math.min(Math.max(i, 0), stops.length - 1)] ?? null
+    const next = stops[Math.min(Math.max(i, 0), last)] ?? null
     if (next === effort) return
     setEffort(next)
-    // A little burst of bubbles from the thumb.
-    const burst: Bubble[] = Array.from({ length: 7 }, () => ({
-      id: seq.current++,
-      x: (Math.random() - 0.5) * 26,
-      size: 3 + Math.random() * 5,
-      delay: Math.random() * 120
-    }))
-    setBubbles((b) => [...b, ...burst])
-    setTimeout(() => setBubbles((b) => b.filter((x) => !burst.includes(x))), 1100)
+    const layer = fxRef.current
+    const ni = Math.min(Math.max(i, 0), last)
+    if (layer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      spawn(layer, heatOf(ni, last), (ni / last) * 100, true)
+    }
   }
 
   const fromPointer = (clientX: number): void => {
     const r = trackRef.current?.getBoundingClientRect()
     if (!r) return
-    pick(Math.round(((clientX - r.left) / r.width) * (stops.length - 1)))
+    pick(Math.round(((clientX - r.left) / r.width) * last))
   }
 
   return (
-    <div className="effort" title="Сила мышления: чем выше, тем дольше и глубже думает модель">
+    <div
+      className={`effort heat-${heat} ${pressed ? 'pressed' : ''}`}
+      title="Сила мышления: чем выше, тем дольше и глубже думает модель"
+    >
       <span className="effort-label" key={String(effort)}>
         {effortLabel(effort)}
       </span>
@@ -231,17 +286,22 @@ export function EffortSlider(): React.JSX.Element | null {
         role="slider"
         tabIndex={0}
         aria-valuemin={0}
-        aria-valuemax={stops.length - 1}
+        aria-valuemax={last}
         aria-valuenow={index}
         aria-valuetext={effortLabel(effort)}
         data-testid="effort-slider"
+        data-heat={heat}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
+          setPressed(true)
           fromPointer(e.clientX)
         }}
         onPointerMove={(e) => {
           if (e.buttons === 1) fromPointer(e.clientX)
         }}
+        onPointerUp={() => setPressed(false)}
+        onPointerCancel={() => setPressed(false)}
+        onLostPointerCapture={() => setPressed(false)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowUp') pick(index + 1)
           else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') pick(index - 1)
@@ -249,14 +309,15 @@ export function EffortSlider(): React.JSX.Element | null {
           e.preventDefault()
         }}
       >
-        <div className="effort-fill" style={{ width: `${pct}%` }} />
+        <div className="effort-rail">
+          <div className="effort-fill" style={{ width: `${pct}%` }} />
+        </div>
         {stops.map((s, i) => (
-          <span key={String(s)} className={`effort-stop ${i <= index ? 'on' : ''}`} style={{ left: `${(i / (stops.length - 1)) * 100}%` }} />
+          <span key={String(s)} className={`effort-stop ${i <= index ? 'on' : ''}`} style={{ left: `${(i / last) * 100}%` }} />
         ))}
+        <div className="effort-fx" ref={fxRef} aria-hidden />
         <div className="effort-thumb" style={{ left: `${pct}%` }}>
-          {bubbles.map((b) => (
-            <span key={b.id} className="bubble" style={{ ['--bx' as string]: `${b.x}px`, width: b.size, height: b.size, animationDelay: `${b.delay}ms` }} />
-          ))}
+          <span className="effort-ring" />
         </div>
       </div>
     </div>

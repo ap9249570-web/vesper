@@ -17,17 +17,19 @@ export class AgentRuntime {
   constructor(
     private readonly provider: AgentProvider,
     private readonly env: () => Record<string, string | undefined>,
-    private readonly startCodex: (options: ProviderSessionOptions) => AgentSession
+    private readonly startCodex: (options: ProviderSessionOptions) => AgentSession,
+    private readonly startGemini: (options: ProviderSessionOptions) => AgentSession
   ) {}
 
   async start(owner: WebContents, req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> {
     const codex = req.provider === 'codex'
     const ollama = req.provider === 'ollama'
-    const history = req.resumeId && !codex && !ollama ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
+    const gemini = req.provider === 'gemini'
+    const history = req.resumeId && !codex && !ollama && !gemini ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
     const sessionKey = randomUUID()
-    const session = (codex ? this.startCodex : (o: ProviderSessionOptions) => this.provider.start(o))({
+    const session = (codex ? this.startCodex : gemini ? this.startGemini : (o: ProviderSessionOptions) => this.provider.start(o))({
       cwd: req.cwd,
-      resumeId: codex || ollama ? undefined : req.resumeId,
+      resumeId: codex || ollama || gemini ? undefined : req.resumeId,
       config: ollama ? { model: req.model } : { model: req.model, effort: req.effort },
       env: ollama ? ollamaAgentEnv(this.env()) : this.env(),
       emit: (event) => {
@@ -42,6 +44,10 @@ export class AgentRuntime {
 
   mcpStatus(cwd: string) {
     return this.provider.mcpStatus(cwd, this.env())
+  }
+
+  limits(cwd: string) {
+    return this.provider.limits(cwd, this.env())
   }
 
   inspect(cwd: string) {

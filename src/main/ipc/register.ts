@@ -10,8 +10,9 @@ import { listDir, readProjectFile, watchProject, writeProjectFile } from '../wor
 import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
 import type { PluginManager } from '../plugins/cli'
-import { codexInfo, codexLogin } from '../providers/codex/adapter'
+import { codexInfo, codexLimits, codexLogin } from '../providers/codex/adapter'
 import { ollamaDelete, ollamaPull, ollamaStatus } from '../providers/ollama'
+import { geminiInfo, geminiLogin } from '../providers/gemini/adapter'
 import type { OllamaPullProgress } from '@shared/agent'
 import { type McpManager, presetById, presetsFor } from '../plugins/mcp'
 import { McpCustomSchema, McpNameSchema, type McpState } from '@shared/mcp'
@@ -26,7 +27,7 @@ const Config = z.object({
   effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']).optional()
 })
 const OllamaName = z.string().regex(/^[\w.\-/:]{1,200}$/, 'Неверное имя модели').refine((s) => !s.startsWith('-'))
-const StartReq = Config.extend({ provider: z.enum(['claude-code', 'codex', 'ollama']).optional(), cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
+const StartReq = Config.extend({ provider: z.enum(['claude-code', 'codex', 'ollama', 'gemini']).optional(), cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
 
 interface Deps {
   runtime: AgentRuntime
@@ -69,8 +70,12 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
     return runtime.start(e.sender, { provider: parsed.provider, cwd, resumeId: parsed.resumeId, model: parsed.model, effort: parsed.effort })
   })
   ipcMain.handle(IPC.codexInfo, () => codexInfo(process.env))
+  ipcMain.handle(IPC.codexLimits, () => codexLimits(process.env))
+  ipcMain.handle(IPC.claudeLimits, (_e, cwd: unknown) => runtime.limits(assertKnownProject(z.string().parse(cwd))))
   ipcMain.handle(IPC.codexLogin, () => codexLogin(process.env))
   // Local models: Ollama's own HTTP API. Downloads and deletes ask first in the main process.
+  ipcMain.handle(IPC.geminiInfo, () => geminiInfo(process.env))
+  ipcMain.handle(IPC.geminiLogin, () => geminiLogin(process.env))
   ipcMain.handle(IPC.ollamaStatus, () => ollamaStatus())
   ipcMain.handle(IPC.ollamaPull, async (e, name: unknown) => {
     const n = OllamaName.parse(name)

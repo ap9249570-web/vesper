@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentEvent, AgentInspection, CodexInfo, EffortLevel, OllamaPullProgress, OllamaStatus, PermissionDecision, ProviderId, SessionSummary } from '@shared/agent'
+import type { AgentEvent, AgentInspection, CodexInfo, EffortLevel, GeminiInfo, OllamaPullProgress, OllamaStatus, PermissionDecision, ProviderId, SessionSummary, UsageLimits } from '@shared/agent'
 import type { ProjectInfo } from '@shared/ipc'
 import { applyEvent, type TimelineItem } from './timeline'
 import { useWorkspace } from './workspace'
@@ -13,6 +13,8 @@ interface SessionMeta {
   permissionMode: string
   agentVersion: string
 }
+
+export type LimitProvider = 'claude-code' | 'codex'
 
 interface VesperState {
   view: View
@@ -36,6 +38,10 @@ interface VesperState {
   codex: { info: CodexInfo | null; error: string | null; loading: boolean }
   ollama: { status: OllamaStatus | null; error: string | null; loading: boolean; pulls: Record<string, OllamaPullProgress> }
   loadOllama(): Promise<void>
+  gemini: { info: GeminiInfo | null; error: string | null; loading: boolean }
+  limits: Partial<Record<LimitProvider, { data: UsageLimits | null; error: string | null; loading: boolean }>>
+  loadLimits(provider: LimitProvider, force?: boolean): Promise<void>
+  loadGemini(): Promise<void>
   onOllamaProgress(p: OllamaPullProgress): void
 
   loadCodex(): Promise<void>
@@ -65,6 +71,31 @@ export const useVesper = create<VesperState>((set, get) => ({
   provider: (localStorage.getItem('vesper.provider') as ProviderId | null) ?? 'claude-code',
   codex: { info: null, error: null, loading: false },
   ollama: { status: null, error: null, loading: false, pulls: {} },
+  gemini: { info: null, error: null, loading: false },
+  limits: {},
+  loadLimits: async (provider, force = false) => {
+    const cur = get().limits[provider]
+    if (cur?.loading) return
+    // The numbers move slowly; ask the agent again at most every 30 s unless the user asks.
+    if (!force && cur?.data && Date.now() - cur.data.fetchedAt < 30_000) return
+    const cwd = get().project?.path
+    if (provider === 'claude-code' && !cwd) return
+    set({ limits: { ...get().limits, [provider]: { data: cur?.data ?? null, error: null, loading: true } } })
+    try {
+      const data = provider === 'codex' ? await window.vesper.agent.codexLimits() : await window.vesper.agent.claudeLimits(cwd!)
+      set({ limits: { ...get().limits, [provider]: { data, error: null, loading: false } } })
+    } catch (e) {
+      set({ limits: { ...get().limits, [provider]: { data: cur?.data ?? null, error: message(e), loading: false } } })
+    }
+  },
+  loadGemini: async () => {
+    set({ gemini: { ...get().gemini, loading: true } })
+    try {
+      set({ gemini: { info: await window.vesper.agent.geminiInfo(), error: null, loading: false } })
+    } catch (e) {
+      set({ gemini: { info: null, error: message(e), loading: false } })
+    }
+  },
   loadOllama: async () => {
     set({ ollama: { ...get().ollama, loading: true } })
     try {
@@ -92,7 +123,7 @@ export const useVesper = create<VesperState>((set, get) => ({
     localStorage.setItem('vesper.provider', provider)
     const switched = provider !== get().provider
     // Keep the effort only if the new model supports it; otherwise fall back to that model's default.
-    const list = provider === 'codex' ? get().codex.info?.models : provider === 'ollama' ? [] : get().inspection?.data?.models
+    const list = provider === 'codex' ? get().codex.info?.models : provider === 'ollama' || provider === 'gemini' ? [] : get().inspection?.data?.models
     const info = list?.find((m) => m.value === model)
     const effort = get().effort && info?.efforts.includes(get().effort!) ? get().effort : null
     if (!effort) localStorage.removeItem('vesper.effort')

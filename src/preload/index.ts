@@ -4,7 +4,7 @@ import type { DiagnosticsReport } from '@shared/diagnostics'
 import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from '@shared/workspace'
 import type { PluginsState } from '@shared/plugins'
 import type { McpCustom, McpState } from '@shared/mcp'
-import type { AgentConfig, CodexInfo, OllamaPullProgress, OllamaStatus, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest } from '@shared/agent'
+import type { AgentConfig, CodexInfo, GeminiInfo, OllamaPullProgress, OllamaStatus, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest, UsageLimits } from '@shared/agent'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
@@ -25,7 +25,11 @@ const api = {
     listSessions: (cwd: string): Promise<SessionSummary[]> => ipcRenderer.invoke(IPC.agentListSessions, cwd),
     inspect: (cwd: string): Promise<AgentInspection> => ipcRenderer.invoke(IPC.agentInspect, cwd),
     codexInfo: (): Promise<CodexInfo> => ipcRenderer.invoke(IPC.codexInfo),
+    codexLimits: (): Promise<UsageLimits> => ipcRenderer.invoke(IPC.codexLimits),
+    claudeLimits: (cwd: string): Promise<UsageLimits> => ipcRenderer.invoke(IPC.claudeLimits, cwd),
     codexLogin: (): Promise<void> => ipcRenderer.invoke(IPC.codexLogin),
+    geminiInfo: (): Promise<GeminiInfo> => ipcRenderer.invoke(IPC.geminiInfo),
+    geminiLogin: (): Promise<void> => ipcRenderer.invoke(IPC.geminiLogin),
     ollamaStatus: (): Promise<OllamaStatus> => ipcRenderer.invoke(IPC.ollamaStatus),
     ollamaPull: (name: string): Promise<boolean> => ipcRenderer.invoke(IPC.ollamaPull, name),
     ollamaDelete: (name: string): Promise<boolean> => ipcRenderer.invoke(IPC.ollamaDelete, name),

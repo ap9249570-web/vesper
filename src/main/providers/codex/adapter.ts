@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import type { Codex, Thread, ThreadOptions } from '@openai/codex-sdk'
-import type { AgentConfig, AgentEvent, CodexInfo } from '@shared/agent'
+import type { AgentConfig, AgentEvent, CodexInfo, UsageLimits } from '@shared/agent'
 import type { AgentSession, ProviderSessionOptions } from '../types'
 import { appServerCall } from './app-server'
 import { codexBinaryPath } from './binary'
 import { CodexMapper } from './mapper'
+import { codexWindows, type CodexRateLimits } from '../limits'
 
 type CodexSdk = typeof import('@openai/codex-sdk')
 let sdkPromise: Promise<CodexSdk> | null = null
@@ -144,6 +145,20 @@ export async function codexInfo(env: NodeJS.ProcessEnv): Promise<CodexInfo> {
     account: !a ? null : a.type === 'apiKey' ? 'OpenAI API-ключ' : [`ChatGPT ${PLAN[a.planType] ?? a.planType}`, a.email].filter(Boolean).join(' · '),
     plan: a?.type === 'chatgpt' ? (PLAN[a.planType] ?? a.planType) : null
   }
+}
+
+export async function codexLimits(env: NodeJS.ProcessEnv): Promise<UsageLimits> {
+  type AccountRead = { account: { type: 'apiKey' } | { type: 'chatgpt' } | null }
+  const [account, limits] = await appServerCall<[AccountRead | null, CodexRateLimits | null]>(codexBinaryPath(), env, [
+    { method: 'account/read', params: { refreshToken: false } },
+    { method: 'account/rateLimits/read', params: { excludeResetCreditDetails: true } }
+  ])
+  const base = { provider: 'codex' as const, fetchedAt: Date.now() }
+  const a = account?.account ?? null
+  if (!a) return { ...base, available: false, windows: [], note: 'Нет входа в ChatGPT' }
+  if (a.type === 'apiKey') return { ...base, available: false, windows: [], note: 'Лимиты подписки не применяются (вход по API-ключу)' }
+  if (!limits) return { ...base, available: false, windows: [], note: 'Codex не сообщил лимиты' }
+  return { ...base, available: true, windows: codexWindows(limits), note: null }
 }
 
 /** Runs Codex's own browser sign-in (`codex login`). Vesper never sees the tokens. */
