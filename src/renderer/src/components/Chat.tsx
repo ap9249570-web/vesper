@@ -6,6 +6,7 @@ import { summarizeTool, type TimelineItem } from '../state/timeline'
 import { VesperMark } from './VesperMark'
 import { Markdown } from './Markdown'
 import { UsageChip } from './UsageChip'
+import { VoiceButton } from './VoiceButton'
 import { EffortSlider, ModelPicker } from './ModelControls'
 
 export function Chat(): React.JSX.Element {
@@ -228,6 +229,7 @@ function Composer(): React.JSX.Element {
         <EffortSlider />
         <span className="composer-spacer" />
         <UsageChip />
+        <VoiceButton disabled={running} />
       {running ? (
         <button className="send-btn stop" onClick={() => void stop()} data-testid="stop" title="Остановить (Esc)">
           <Square size={14} fill="currentColor" />

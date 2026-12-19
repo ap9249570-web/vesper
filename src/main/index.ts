@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, session, shell } from 'electron'
 import { AgentRuntime } from './agent-runtime/runtime'
 import { registerIpc } from './ipc/register'
 import { ClaudeCodeProvider, claudeBinaryPath } from './providers/claude-code/adapter'
@@ -65,7 +65,22 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+// Opt-in end-to-end test of voice input: Chromium plays this WAV file as the microphone.
+if (process.env.VESPER_E2E_FAKE_MIC) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', process.env.VESPER_E2E_FAKE_MIC)
+}
+
 app.whenReady().then(() => {
+  // The window may use the microphone (voice input) and the clipboard; every other permission is refused.
+  const allowed = (permission: string, mediaTypes?: string[]): boolean =>
+    permission === 'clipboard-sanitized-write' || (permission === 'media' && (mediaTypes ?? []).every((t) => t === 'audio'))
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) =>
+    callback(allowed(permission, (details as { mediaTypes?: string[] }).mediaTypes))
+  )
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, _origin, details) =>
+    permission === 'media' ? (details as { mediaType?: string }).mediaType !== 'video' : allowed(permission)
+  )
   const store = new StateStore()
   const secrets = new Secrets(store)
   const projects = new Projects(store)

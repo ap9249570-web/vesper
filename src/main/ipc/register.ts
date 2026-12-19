@@ -18,6 +18,7 @@ import { type McpManager, presetById, presetsFor } from '../plugins/mcp'
 import { McpCustomSchema, McpNameSchema, type McpState } from '@shared/mcp'
 import { homedir } from 'node:os'
 import { MarketplaceNameSchema, MarketplaceSourceSchema, PluginIdSchema } from '@shared/plugins'
+import { transcribe, voiceStatus } from '../voice/whisper'
 
 const Key = z.string().uuid()
 const Text = z.string().min(1).max(200_000)
@@ -73,6 +74,20 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
   ipcMain.handle(IPC.codexLimits, () => codexLimits(process.env))
   ipcMain.handle(IPC.claudeLimits, (_e, cwd: unknown) => runtime.limits(assertKnownProject(z.string().parse(cwd))))
   ipcMain.handle(IPC.codexLogin, () => codexLogin(process.env))
+  // Voice: Whisper runs in this process; audio never leaves the computer. The one-time model download asks first.
+  ipcMain.handle(IPC.voiceStatus, () => voiceStatus())
+  ipcMain.handle(IPC.voiceTranscribe, async (e, pcm: unknown) => {
+    if (!(pcm instanceof Float32Array) || pcm.length === 0 || pcm.length > 16_000 * 600) throw new Error('Пустая или слишком длинная запись (больше 10 минут)')
+    if (!voiceStatus().downloaded && !voiceStatus().loaded) {
+      const s = voiceStatus()
+      const ok = await confirm(e.sender, 'Скачать модель распознавания речи?', `Whisper small (${s.model}), ${s.sizeLabel}. Скачивается один раз с Hugging Face, потом голос распознаётся прямо на компьютере, без интернета.`, 'Скачать')
+      if (!ok) return null
+    }
+    return transcribe(pcm, (fraction, file) => {
+      if (!e.sender.isDestroyed()) e.sender.send(IPC.voiceProgress, { fraction, file })
+    })
+  })
+
   // Local models: Ollama's own HTTP API. Downloads and deletes ask first in the main process.
   ipcMain.handle(IPC.geminiInfo, () => geminiInfo(process.env))
   ipcMain.handle(IPC.geminiLogin, () => geminiLogin(process.env))

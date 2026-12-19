@@ -578,3 +578,20 @@ h2.sub { font-size: 13px; margin: 24px 0 10px; color: var(--text-muted); text-tr
 b.ok { color: #6ee7b7; } b.warm { color: #fcd34d; } b.hot { color: #fca5a5; } b.muted { color: var(--text-muted); }
 .usage-reset { margin-top: 5px; font-size: 11px; color: var(--text-muted); }
 .usage-foot { padding: 6px 10px 0; font-size: 10.5px; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 4px; }
+
+/* Voice input */
+.voice { --lvl: 0; position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.voice-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04); color: var(--text-muted); cursor: pointer; transition: transform 260ms cubic-bezier(0.3, 1.5, 0.4, 1), background var(--fast), color var(--fast), border-color var(--fast); }
+.voice-btn:hover:not(:disabled) { color: var(--text); background: var(--accent-soft); border-color: rgba(139, 92, 246, 0.5); transform: scale(1.08); }
+.voice-btn:active:not(:disabled) { transform: scale(0.92); }
+.voice-btn:disabled { opacity: 0.45; cursor: default; }
+.voice-btn svg { position: relative; z-index: 1; }
+.voice-wave { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(244, 63, 94, 0.7); opacity: 0; pointer-events: none; }
+.voice.recording .voice-btn { color: #fff; border-color: transparent; background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48); box-shadow: 0 0 calc(10px + var(--lvl) * 30px) rgba(244, 63, 94, calc(0.4 + var(--lvl) * 0.5)); transform: scale(calc(1.05 + var(--lvl) * 0.25)); transition: transform 90ms linear, box-shadow 90ms linear; }
+.voice.recording .voice-wave { animation: ring 1.4s ease-out infinite; }
+.voice.recording .voice-wave.w2 { animation-delay: 0.7s; }
+.voice.working .voice-btn { color: #c4b5fd; border-color: rgba(139, 92, 246, 0.5); }
+.voice-time { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: #fda4af; animation: label-in 260ms var(--ease); }
+.voice-dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+.voice-note { position: absolute; bottom: calc(100% + 10px); right: 0; width: max-content; max-width: 300px; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: #15151d; font-size: 12px; color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: menu-in 220ms cubic-bezier(0.2, 1.2, 0.3, 1) both; z-index: 25; }

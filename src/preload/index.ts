@@ -5,6 +5,7 @@ import type { DirEntry, FileContent, GitDiff, GitStatus, WorkspaceChange } from 
 import type { PluginsState } from '@shared/plugins'
 import type { McpCustom, McpState } from '@shared/mcp'
 import type { AgentConfig, CodexInfo, GeminiInfo, OllamaPullProgress, OllamaStatus, AgentEvent, AgentEventEnvelope, AgentInspection, PermissionDecision, SessionSummary, StartSessionRequest, UsageLimits } from '@shared/agent'
+import type { VoiceProgress, VoiceResult, VoiceStatus } from '@shared/voice'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
@@ -13,6 +14,11 @@ function subscribe<T>(channel: string, listener: (payload: T) => void): () => vo
 }
 
 const api = {
+  voice: {
+    status: (): Promise<VoiceStatus> => ipcRenderer.invoke(IPC.voiceStatus),
+    transcribe: (pcm: Float32Array): Promise<VoiceResult | null> => ipcRenderer.invoke(IPC.voiceTranscribe, pcm),
+    onProgress: (listener: (p: VoiceProgress) => void): (() => void) => subscribe(IPC.voiceProgress, listener)
+  },
   diagnostics: {
     run: (): Promise<DiagnosticsReport> => ipcRenderer.invoke(IPC.diagnosticsRun)
   },

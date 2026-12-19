@@ -6,6 +6,10 @@ directories:
 files:
   - out/**
   - package.json
+  # Only the Windows x64 build of ONNX Runtime is needed (voice input).
+  - '!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**'
+  - '!node_modules/onnxruntime-web/**'
 asar: true
 # node-pty ships N-API prebuilds; rebuilding needs Visual Studio and is not required.
 npmRebuild: false
@@ -22,3 +26,7 @@ asarUnpack:
   - node_modules/node-pty/**
   - node_modules/@openai/codex-*/**
   - node_modules/@google/gemini-cli/**
+  - node_modules/onnxruntime-node/**
+  - node_modules/onnxruntime-common/**
+  - node_modules/sharp/**
+  - node_modules/@img/**

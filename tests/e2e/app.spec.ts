@@ -104,6 +104,7 @@ test('model picker lists Claude and Codex models from the agents themselves', as
   await expect(page.getByTestId('model-item').filter({ hasText: 'GPT' }).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('codex-login')).toBeVisible()
   await expect(page.getByTestId('effort-chip')).toBeVisible()
+  await expect(page.getByTestId('voice-btn')).toBeVisible()
   await app.close()
 })
 
@@ -292,5 +293,27 @@ test('real Codex round trip (VESPER_E2E_CODEX=1)', async () => {
   await expect(page.locator('[data-testid="result"], .error-banner').first()).toBeVisible({ timeout: 150_000 })
   console.log('timeline:', await page.getByTestId('timeline').innerText())
   await expect(page.getByTestId('result')).toBeVisible()
+  await app.close()
+})
+
+// Real voice input: Chromium plays a WAV file as the microphone and Whisper (downloaded on first use,
+// about 250 MB) turns it into text in the input box. Opt-in: VESPER_E2E_VOICE=<path to a speech .wav>.
+test('voice input puts recognised speech into the input box', async () => {
+  const wav = process.env.VESPER_E2E_VOICE
+  test.skip(!wav, 'set VESPER_E2E_VOICE to a speech .wav file')
+  test.setTimeout(900_000)
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  const app = await launch({ VESPER_E2E_PROJECT: project, VESPER_E2E_FAKE_MIC: wav! })
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox
+  })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('voice-btn').click()
+  await page.waitForTimeout(Number(process.env.VESPER_E2E_VOICE_SECONDS ?? 5) * 1000)
+  await page.getByTestId('voice-btn').click()
+  await expect(page.getByTestId('composer')).not.toHaveValue('', { timeout: 840_000 })
+  console.log('recognised:', await page.getByTestId('composer').inputValue())
   await app.close()
 })
