@@ -10,6 +10,7 @@ import { listDir, readProjectFile, watchProject, writeProjectFile } from '../wor
 import { gitDiff, gitRestore, gitStatus } from '../workspace/git'
 import type { Projects } from '../workspace/projects'
 import type { PluginManager } from '../plugins/cli'
+import { codexInfo, codexLogin } from '../providers/codex/adapter'
 import { type McpManager, presetById, presetsFor } from '../plugins/mcp'
 import { McpCustomSchema, McpNameSchema, type McpState } from '@shared/mcp'
 import { homedir } from 'node:os'
@@ -20,9 +21,9 @@ const Text = z.string().min(1).max(200_000)
 const Decision = z.enum(['allow', 'allow_always', 'deny'])
 const Config = z.object({
   model: z.string().max(200).regex(/^[\w.\-[\]]*$/).optional(),
-  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional()
+  effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']).optional()
 })
-const StartReq = Config.extend({ cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
+const StartReq = Config.extend({ provider: z.enum(['claude-code', 'codex']).optional(), cwd: z.string().min(1), resumeId: z.string().uuid().optional() })
 
 interface Deps {
   runtime: AgentRuntime
@@ -62,8 +63,10 @@ export function registerIpc({ runtime, provider, projects, secrets, terminals, p
     const parsed = StartReq.parse(req)
     const cwd = assertKnownProject(parsed.cwd)
     projects.touch(cwd)
-    return runtime.start(e.sender, { cwd, resumeId: parsed.resumeId, model: parsed.model, effort: parsed.effort })
+    return runtime.start(e.sender, { provider: parsed.provider, cwd, resumeId: parsed.resumeId, model: parsed.model, effort: parsed.effort })
   })
+  ipcMain.handle(IPC.codexInfo, () => codexInfo(process.env))
+  ipcMain.handle(IPC.codexLogin, () => codexLogin(process.env))
   ipcMain.handle(IPC.agentConfigure, (_e, key: unknown, config: unknown) => runtime.configure(Key.parse(key), Config.parse(config)))
   ipcMain.handle(IPC.agentSend, (_e, key: unknown, text: unknown) => runtime.send(Key.parse(key), Text.parse(text)))
   ipcMain.handle(IPC.agentInterrupt, (_e, key: unknown) => runtime.interrupt(Key.parse(key)))

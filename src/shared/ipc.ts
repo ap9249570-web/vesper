@@ -12,6 +12,8 @@ export const IPC = {
   agentListSessions: 'agent:list-sessions',
   agentInspect: 'agent:inspect',
   agentConfigure: 'agent:configure',
+  codexInfo: 'codex:info',
+  codexLogin: 'codex:login',
   agentEvent: 'agent:event',
   settingsGet: 'settings:get',
   settingsSetApiKey: 'settings:set-api-key',

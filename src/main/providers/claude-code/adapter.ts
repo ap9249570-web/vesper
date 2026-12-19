@@ -58,6 +58,11 @@ function accountLabel(a: { apiKeySource?: string; subscriptionType?: string; ema
     : [a.subscriptionType && `Claude ${a.subscriptionType}`, a.email].filter(Boolean).join(' · ')
 }
 
+const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number]
+/** Only the effort names Claude Code knows; anything else falls back to the model's default. */
+const claudeEffort = (e: string | undefined): ClaudeEffort | undefined => (CLAUDE_EFFORTS as readonly string[]).includes(e ?? '') ? (e as ClaudeEffort) : undefined
+
 interface PendingPermission {
   resolve: (r: PermissionResult) => void
   suggestions: PermissionUpdate[] | undefined
@@ -80,7 +85,8 @@ class ClaudeCodeSession implements AgentSession {
     const q = this.query
     if (!q) return // not started yet: the options above pick up the new values
     if (config.model !== undefined) await q.setModel(config.model || undefined)
-    if (config.effort !== undefined) await q.applyFlagSettings({ effortLevel: config.effort })
+    const effort = claudeEffort(config.effort)
+    if (effort) await q.applyFlagSettings({ effortLevel: effort })
   }
 
   private emit(event: AgentEvent): void {
@@ -117,7 +123,7 @@ class ClaudeCodeSession implements AgentSession {
         options: {
           cwd: this.opts.cwd,
           ...(this.opts.config.model ? { model: this.opts.config.model } : {}),
-          ...(this.opts.config.effort ? { effort: this.opts.config.effort } : {}),
+          ...(claudeEffort(this.opts.config.effort) ? { effort: claudeEffort(this.opts.config.effort) } : {}),
           resume: this.opts.resumeId,
           env: this.opts.env,
           includePartialMessages: true,

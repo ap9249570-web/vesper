@@ -49,8 +49,10 @@ export interface AgentEventEnvelope {
   event: AgentEvent
 }
 
-export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
-export const EFFORT_LEVELS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
+/** Effort names across providers (Claude: low…max; Codex adds minimal, ultra, persistent). */
+export type EffortLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
+export const EFFORT_LEVELS: EffortLevel[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
+export type ProviderId = 'claude-code' | 'codex'
 
 /** Model and reasoning effort for a session. Empty means the agent's own default. */
 export interface AgentConfig {
@@ -58,7 +60,22 @@ export interface AgentConfig {
   effort?: EffortLevel
 }
 
+export interface ModelOption {
+  value: string
+  displayName: string
+  description: string
+  efforts: string[]
+}
+
+/** What Codex reports about itself: models and the signed-in account (null when signed out). */
+export interface CodexInfo {
+  models: (ModelOption & { isDefault: boolean })[]
+  account: string | null
+  plan: string | null
+}
+
 export interface StartSessionRequest extends AgentConfig {
+  provider?: ProviderId
   cwd: string
   /** Resume an existing transcript by its id. */
   resumeId?: string
@@ -76,6 +93,6 @@ export interface AgentInspection {
   commands: Array<{ name: string; description: string; argumentHint: string }>
   agents: Array<{ name: string; description: string }>
   plugins: Array<{ id: string; enabled: boolean }>
-  models: Array<{ value: string; displayName: string; description: string; efforts: EffortLevel[] }>
+  models: ModelOption[]
   account: string | null
 }

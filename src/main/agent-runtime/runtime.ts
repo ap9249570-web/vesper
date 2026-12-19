@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type { AgentConfig, AgentEvent, PermissionDecision, StartSessionRequest } from '@shared/agent'
 import { IPC } from '@shared/ipc'
-import type { AgentProvider, AgentSession } from '../providers/types'
+import type { AgentProvider, AgentSession, ProviderSessionOptions } from '../providers/types'
 
 interface LiveSession {
   session: AgentSession
@@ -15,15 +15,17 @@ export class AgentRuntime {
 
   constructor(
     private readonly provider: AgentProvider,
-    private readonly env: () => Record<string, string | undefined>
+    private readonly env: () => Record<string, string | undefined>,
+    private readonly startCodex: (options: ProviderSessionOptions) => AgentSession
   ) {}
 
   async start(owner: WebContents, req: StartSessionRequest): Promise<{ sessionKey: string; history: AgentEvent[] }> {
-    const history = req.resumeId ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
+    const codex = req.provider === 'codex'
+    const history = req.resumeId && !codex ? await this.provider.loadHistory(req.cwd, req.resumeId) : []
     const sessionKey = randomUUID()
-    const session = this.provider.start({
+    const session = (codex ? this.startCodex : (o: ProviderSessionOptions) => this.provider.start(o))({
       cwd: req.cwd,
-      resumeId: req.resumeId,
+      resumeId: codex ? undefined : req.resumeId,
       config: { model: req.model, effort: req.effort },
       env: this.env(),
       emit: (event) => {

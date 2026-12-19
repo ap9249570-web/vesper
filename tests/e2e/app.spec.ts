@@ -86,6 +86,25 @@ test('MCP: connect the browser preset and see it running in the real agent', asy
   await app.close()
 })
 
+test('model picker lists Claude and Codex models from the agents themselves', async () => {
+  test.setTimeout(120_000)
+  const home = mkdtempSync(join(tmpdir(), 'vesper-home-'))
+  const project = mkdtempSync(join(tmpdir(), 'vesper-proj-'))
+  const { mkdirSync } = await import('node:fs')
+  mkdirSync(join(home, '.codex'))
+  const app = await launch({ VESPER_E2E_PROJECT: project, CODEX_HOME: join(home, '.codex') })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('model-picker').click()
+  await expect(page.getByTestId('model-item').filter({ hasText: 'Opus' }).first()).toBeVisible({ timeout: 60_000 })
+  // Codex answers model/list without sign-in; with a fresh CODEX_HOME it reports no account.
+  await expect(page.getByTestId('model-item').filter({ hasText: 'GPT' }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('codex-login')).toBeVisible()
+  await expect(page.getByTestId('effort-slider')).toBeVisible()
+  await app.close()
+})
+
 test('workspace: file tree, editor, live changes, git diff and terminal', async () => {
   const { execFileSync } = await import('node:child_process')
   const { writeFileSync } = await import('node:fs')
@@ -170,5 +189,24 @@ test('real agent writes files after the user allows it (VESPER_E2E_AGENT=1)', as
   await expect(page.getByTestId('result')).toBeVisible()
   expect(existsSync(join(project, 'a.txt')) && readFileSync(join(project, 'a.txt'), 'utf8').trim()).toBe('alpha')
   expect(existsSync(join(project, 'b.txt')) && readFileSync(join(project, 'b.txt'), 'utf8').trim()).toBe('beta')
+  await app.close()
+})
+
+// Real Codex (ChatGPT) turn: opt-in, needs `codex login` and uses the ChatGPT plan's limits.
+test('real Codex round trip (VESPER_E2E_CODEX=1)', async () => {
+  test.skip(!process.env.VESPER_E2E_CODEX, 'set VESPER_E2E_CODEX=1 to run against the real Codex agent')
+  test.setTimeout(180_000)
+  const project = mkdtempSync(join(tmpdir(), 'vesper-codex-'))
+  const app = await launch({ VESPER_E2E_PROJECT: project })
+  const page = await app.firstWindow()
+  await page.getByTestId('project-switcher').click()
+  await page.getByTestId('project-item').first().click()
+  await page.getByTestId('model-picker').click()
+  await page.getByTestId('model-item').filter({ hasText: 'GPT' }).first().click({ timeout: 60_000 })
+  await page.getByTestId('composer').fill('Reply with exactly the word: pong. Do not run any commands.')
+  await page.getByTestId('send').click()
+  await expect(page.locator('[data-testid="result"], .error-banner').first()).toBeVisible({ timeout: 150_000 })
+  console.log('timeline:', await page.getByTestId('timeline').innerText())
+  await expect(page.getByTestId('result')).toBeVisible()
   await app.close()
 })

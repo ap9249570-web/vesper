@@ -5,6 +5,7 @@ import { registerIpc } from './ipc/register'
 import { ClaudeCodeProvider, claudeBinaryPath } from './providers/claude-code/adapter'
 import { makeRunner, PluginManager } from './plugins/cli'
 import { McpManager } from './plugins/mcp'
+import { startCodexSession } from './providers/codex/adapter'
 import { Secrets } from './security/secrets'
 import { Terminals } from './terminal/terminals'
 import { StateStore } from './storage/state'
@@ -72,7 +73,7 @@ app.whenReady().then(() => {
     const apiKey = secrets.getApiKey()
     return apiKey ? { ...process.env, ANTHROPIC_API_KEY: apiKey } : { ...process.env }
   }
-  runtime = new AgentRuntime(provider, agentEnv)
+  runtime = new AgentRuntime(provider, agentEnv, startCodexSession)
   const cli = makeRunner(claudeBinaryPath, agentEnv)
   const plugins = new PluginManager(cli)
   const mcp = new McpManager(cli)

@@ -1,25 +1,58 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Cpu } from 'lucide-react'
-import type { EffortLevel } from '@shared/agent'
+import { Check, ChevronDown, Cpu, LogIn, RefreshCw, Sparkle } from 'lucide-react'
+import type { EffortLevel, ModelOption, ProviderId } from '@shared/agent'
 import { useVesper } from '../state/store'
 
 const EFFORT_LABEL: Record<EffortLevel, string> = {
+  minimal: 'Минимум',
   low: 'Быстро',
   medium: 'Средне',
   high: 'Глубоко',
   xhigh: 'Очень глубоко',
-  max: 'Максимум'
+  max: 'Максимум',
+  ultra: 'Ультра',
+  persistent: 'Долгая работа'
 }
+const effortLabel = (e: string | null): string => (e ? (EFFORT_LABEL[e as EffortLevel] ?? e) : 'Авто')
 
 // The owner's own pick for coding; only tags models the agent actually lists.
 const CODING = new Set(['opus', 'fable'])
 
-/** Model list comes from the real agent (its initialization), so only models this account can use appear. */
-export function ModelPicker(): React.JSX.Element | null {
-  const models = useVesper((s) => s.inspection?.data?.models)
+function useCurrentModel(): ModelOption | undefined {
+  const provider = useVesper((s) => s.provider)
   const model = useVesper((s) => s.model)
-  const setModel = useVesper((s) => s.setModel)
+  const claude = useVesper((s) => s.inspection?.data?.models)
+  const codex = useVesper((s) => s.codex.info?.models)
+  if (provider === 'codex') return codex?.find((m) => m.value === model) ?? codex?.find((m) => m.isDefault) ?? codex?.[0]
+  return claude?.find((m) => m.value === (model || 'default')) ?? claude?.[0]
+}
+
+function ModelRow({ m, active, tag, onPick, delay }: { m: ModelOption; active: boolean; tag?: string; onPick(): void; delay: number }): React.JSX.Element {
+  return (
+    <button role="option" aria-selected={active} className={`model-item ${active ? 'active' : ''}`} style={{ animationDelay: `${delay}ms` }} onClick={onPick} data-testid="model-item">
+      <span className="model-item-text">
+        <span className="model-name">
+          {m.displayName}
+          {tag && <span className="model-tag">{tag}</span>}
+        </span>
+        <span className="model-desc">{m.description}</span>
+      </span>
+      {active && <Check size={14} />}
+    </button>
+  )
+}
+
+/** Models come from each agent itself (Claude Code initialization, Codex model/list), so only real ones appear. */
+export function ModelPicker(): React.JSX.Element | null {
+  const claude = useVesper((s) => s.inspection?.data)
+  const codex = useVesper((s) => s.codex)
+  const provider = useVesper((s) => s.provider)
+  const model = useVesper((s) => s.model)
+  const { setModel, loadCodex } = useVesper.getState()
+  const current = useCurrentModel()
   const [open, setOpen] = useState(false)
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [loginError, setLoginError] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -31,41 +64,73 @@ export function ModelPicker(): React.JSX.Element | null {
     return () => window.removeEventListener('mousedown', close)
   }, [open])
 
-  if (!models?.length) return null
-  const current = models.find((m) => m.value === (model || 'default')) ?? models[0]!
+  // Codex is asked once, in the background, when the picker first appears.
+  useEffect(() => {
+    const c = useVesper.getState().codex
+    if (!c.info && !c.loading && !c.error) void useVesper.getState().loadCodex()
+  }, [])
+
+  if (!claude?.models.length && !codex.info?.models.length) return null
+  const pick = (value: string, p: ProviderId): void => {
+    setModel(value, p)
+    setOpen(false)
+  }
+  const login = async (): Promise<void> => {
+    setLoggingIn(true)
+    setLoginError(null)
+    try {
+      await window.vesper.agent.codexLogin()
+      await loadCodex()
+    } catch (e) {
+      setLoginError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
+    } finally {
+      setLoggingIn(false)
+    }
+  }
+  const claudeCount = claude?.models.length ?? 0
+
   return (
     <div className="model-picker" ref={ref}>
       <button className={`chip ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Модель" data-testid="model-picker">
-        <Cpu size={13} />
-        <span>{current.displayName}</span>
+        {provider === 'codex' ? <Sparkle size={13} /> : <Cpu size={13} />}
+        <span>{current?.displayName ?? 'Модель'}</span>
         <ChevronDown size={13} className={`chev-down ${open ? 'open' : ''}`} />
       </button>
       {open && (
         <div className="model-menu" role="listbox">
-          <div className="model-menu-title">Claude</div>
-          {models.map((m, i) => (
-            <button
-              key={m.value}
-              role="option"
-              aria-selected={m.value === current.value}
-              className={`model-item ${m.value === current.value ? 'active' : ''}`}
-              style={{ animationDelay: `${i * 25}ms` }}
-              onClick={() => {
-                setModel(m.value === 'default' ? '' : m.value)
-                setOpen(false)
-              }}
-              data-testid="model-item"
-            >
-              <span className="model-item-text">
-                <span className="model-name">
-                  {m.displayName}
-                  {CODING.has(m.value) && <span className="model-tag">для кода</span>}
-                </span>
-                <span className="model-desc">{m.description}</span>
-              </span>
-              {m.value === current.value && <Check size={14} />}
-            </button>
+          <div className="model-menu-title">
+            <span>Claude</span>
+            {claude?.account && <span className="plan-pill" title={claude.account}>{claude.account}</span>}
+          </div>
+          {(claude?.models ?? []).map((m, i) => (
+            <ModelRow
+              key={`c-${m.value}`}
+              m={m}
+              active={provider === 'claude-code' && m.value === (model || 'default')}
+              tag={CODING.has(m.value) ? 'для кода' : undefined}
+              delay={i * 25}
+              onPick={() => pick(m.value === 'default' ? '' : m.value, 'claude-code')}
+            />
           ))}
+
+          <div className="model-menu-title">
+            <span>ChatGPT · Codex</span>
+            {codex.info?.account ? <span className="plan-pill" title={codex.info.account}>{codex.info.account}</span> : codex.loading ? <RefreshCw size={11} className="spin" /> : null}
+          </div>
+          {codex.error && <div className="model-note bad-text">{codex.error}</div>}
+          {codex.info && !codex.info.account && (
+            <div className="model-note">
+              Нет входа в ChatGPT.
+              <button className="btn btn-primary btn-sm" disabled={loggingIn} onClick={() => void login()} data-testid="codex-login">
+                {loggingIn ? <RefreshCw size={12} className="spin" /> : <LogIn size={12} />} {loggingIn ? 'Жду браузер…' : 'Войти в ChatGPT'}
+              </button>
+              {loginError && <span className="bad-text">{loginError}</span>}
+            </div>
+          )}
+          {(codex.info?.models ?? []).map((m, i) => (
+            <ModelRow key={`x-${m.value}`} m={m} active={provider === 'codex' && current?.value === m.value} delay={(claudeCount + i) * 25} onPick={() => pick(m.value, 'codex')} />
+          ))}
+          {codex.info && <div className="model-note muted">Codex работает в песочнице: меняет файлы только в папке проекта и не спрашивает разрешений. Другой провайдер начинает новый чат.</div>}
         </div>
       )}
     </div>
@@ -81,8 +146,7 @@ interface Bubble {
 
 /** Reasoning effort, with the levels the selected model really supports. "Авто" leaves it to the agent. */
 export function EffortSlider(): React.JSX.Element | null {
-  const models = useVesper((s) => s.inspection?.data?.models)
-  const model = useVesper((s) => s.model)
+  const info = useCurrentModel()
   const effort = useVesper((s) => s.effort)
   const setEffort = useVesper((s) => s.setEffort)
   const running = useVesper((s) => s.runState === 'running')
@@ -90,9 +154,8 @@ export function EffortSlider(): React.JSX.Element | null {
   const [bubbles, setBubbles] = useState<Bubble[]>([])
   const seq = useRef(0)
 
-  const info = models?.find((m) => m.value === (model || 'default')) ?? models?.[0]
   if (!info || info.efforts.length === 0) return null
-  const stops: (EffortLevel | null)[] = [null, ...info.efforts]
+  const stops: (EffortLevel | null)[] = [null, ...(info.efforts as EffortLevel[])]
   const index = Math.max(0, stops.indexOf(effort))
   const pct = (index / (stops.length - 1)) * 100
 
@@ -120,7 +183,7 @@ export function EffortSlider(): React.JSX.Element | null {
   return (
     <div className="effort" title="Сила мышления: чем выше, тем дольше и глубже думает модель">
       <span className="effort-label" key={String(effort)}>
-        {effort ? EFFORT_LABEL[effort] : 'Авто'}
+        {effortLabel(effort)}
       </span>
       <div
         ref={trackRef}
@@ -130,7 +193,7 @@ export function EffortSlider(): React.JSX.Element | null {
         aria-valuemin={0}
         aria-valuemax={stops.length - 1}
         aria-valuenow={index}
-        aria-valuetext={effort ? EFFORT_LABEL[effort] : 'Авто'}
+        aria-valuetext={effortLabel(effort)}
         data-testid="effort-slider"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
